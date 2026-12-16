@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zundar Play — Game Mobile Đỉnh Cao</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: radial-gradient(ellipse at top, #0f172a 0%, #020617 60%); }
+  .glow { text-shadow: 0 0 40px rgba(59,130,246,.6); }
+  .card-hover { transition: all .3s ease; }
+  .card-hover:hover { transform: translateY(-6px); box-shadow: 0 20px 40px rgba(59,130,246,.3); }
+  .btn-shine { position: relative; overflow: hidden; }
+  .btn-shine::after {
+    content: ''; position: absolute; top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
+    transition: left .6s ease;
+  }
+  .btn-shine:hover::after { left: 100%; }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-20px); }
+  }
+  .float { animation: float 6s ease-in-out infinite; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: #0f172a; }
+  ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+</style>
+</head>
+<body class="text-white">
+
+<nav class="sticky top-0 z-50 bg-slate-950/80 backdrop-blur border-b border-slate-800">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+      </div>
+      <span class="font-bold text-xl">Zundar Play</span>
+    </div>
+    <div class="hidden md:flex items-center gap-8 text-sm">
+      <a href="#features" class="text-slate-300 hover:text-white transition">Tính năng</a>
+      <a href="#games" class="text-slate-300 hover:text-white transition">Trò chơi</a>
+      <a href="#download" class="text-slate-300 hover:text-white transition">Tải về</a>
+      <a href="#support" class="text-slate-300 hover:text-white transition">Hỗ trợ</a>
+    </div>
+  </div>
+</nav>
+
+<section class="relative overflow-hidden">
+  <div class="absolute inset-0 opacity-30">
+    <div class="absolute top-20 left-10 w-72 h-72 bg-blue-600 rounded-full blur-3xl float"></div>
+    <div class="absolute bottom-20 right-10 w-96 h-96 bg-purple-600 rounded-full blur-3xl float" style="animation-delay: 2s"></div>
+  </div>
+
+  <div class="relative max-w-7xl mx-auto px-6 py-24 md:py-32">
+    <div class="grid md:grid-cols-2 gap-12 items-center">
+      <div>
+        <div class="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/20 border border-blue-500/40 rounded-full text-blue-300 text-sm mb-6">
+          <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span>
+          Phiên bản mới 2.5 đã ra mắt
+        </div>
+        <h1 class="text-4xl md:text-6xl font-black leading-tight glow mb-6">
+          Trải nghiệm<br>
+          <span class="bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">Game Đỉnh Cao</span><br>
+          Trên Mobile
+        </h1>
+        <p class="text-slate-400 text-lg mb-8 leading-relaxed">
+          Hơn 50+ tựa game hấp dẫn, đồ họa siêu nét, mượt mà trên mọi thiết bị. Tham gia cộng đồng hơn 1 triệu game thủ ngay hôm nay!
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <a href="#download" class="btn-shine px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 rounded-xl font-bold text-lg hover:opacity-90 transition shadow-lg shadow-blue-500/30 flex items-center gap-2">
+            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396"/></svg>
+            Tải cho Android
+          </a>
+          <a href="#features" class="px-8 py-4 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-lg transition border border-slate-700">
+            Tìm hiểu thêm
+          </a>
+        </div>
+        <div class="flex items-center gap-6 mt-8">
+          <div>
+            <div class="text-3xl font-bold text-blue-400">1M+</div>
+            <div class="text-sm text-slate-500">Người chơi</div>
+          </div>
+          <div class="w-px h-10 bg-slate-700"></div>
+          <div>
+            <div class="text-3xl font-bold text-purple-400">4.8★</div>
+            <div class="text-sm text-slate-500">Đánh giá</div>
+          </div>
+          <div class="w-px h-10 bg-slate-700"></div>
+          <div>
+            <div class="text-3xl font-bold text-emerald-400">50+</div>
+            <div class="text-sm text-slate-500">Tựa game</div>
+          </div>
+        </div>
+      </div>
+      <div class="relative">
+        <div class="relative w-full max-w-md mx-auto">
+          <div class="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-600 rounded-3xl blur-2xl opacity-50"></div>
+          <div class="relative bg-slate-900 border border-slate-700 rounded-3xl p-8 shadow-2xl">
+            <div class="w-full aspect-[9/19] bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl flex items-center justify-center border border-slate-700">
+              <div class="text-center p-6">
+                <div class="w-24 h-24 mx-auto bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mb-4 shadow-2xl shadow-blue-500/40">
+                  <svg class="w-14 h-14 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </div>
+                <div class="text-2xl font-bold mb-2">Zundar Play</div>
+                <div class="text-slate-500 text-sm">Version 2.5.0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="py-24 border-t border-slate-800">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-16">
+      <h2 class="text-4xl font-bold mb-4">Tại sao chọn Zundar Play?</h2>
+      <p class="text-slate-400 max-w-2xl mx-auto">Được xây dựng với công nghệ mới nhất, mang đến trải nghiệm tuyệt vời nhất cho người dùng</p>
+    </div>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-8">
+        <div class="w-14 h-14 bg-blue-500/20 rounded-xl flex items-center justify-center mb-5">
+          <svg class="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold mb-3">Siêu mượt</h3>
+        <p class="text-slate-400">Tối ưu hóa hiệu năng, chạy mượt trên mọi thiết bị từ phổ thông đến cao cấp</p>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-8">
+        <div class="w-14 h-14 bg-purple-500/20 rounded-xl flex items-center justify-center mb-5">
+          <svg class="w-8 h-8 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold mb-3">An toàn bảo mật</h3>
+        <p class="text-slate-400">Hệ thống mã hóa đa lớp, bảo vệ dữ liệu người dùng tuyệt đối</p>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-8">
+        <div class="w-14 h-14 bg-emerald-500/20 rounded-xl flex items-center justify-center mb-5">
+          <svg class="w-8 h-8 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold mb-3">Cộng đồng lớn</h3>
+        <p class="text-slate-400">Kết nối với hơn 1 triệu game thủ trên toàn quốc</p>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-8">
+        <div class="w-14 h-14 bg-orange-500/20 rounded-xl flex items-center justify-center mb-5">
+          <svg class="w-8 h-8 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold mb-3">Hỗ trợ 24/7</h3>
+        <p class="text-slate-400">Đội ngũ chăm sóc khách hàng chuyên nghiệp, sẵn sàng hỗ trợ mọi lúc</p>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-8">
+        <div class="w-14 h-14 bg-pink-500/20 rounded-xl flex items-center justify-center mb-5">
+          <svg class="w-8 h-8 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold mb-3">Miễn phí 100%</h3>
+        <p class="text-slate-400">Tải và chơi miễn phí, không mất bất kỳ chi phí nào</p>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl p-8">
+        <div class="w-14 h-14 bg-cyan-500/20 rounded-xl flex items-center justify-center mb-5">
+          <svg class="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold mb-3">Tính năng mới</h3>
+        <p class="text-slate-400">Cập nhật hàng tuần với nhiều tính năng và trò chơi mới</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="games" class="py-24 border-t border-slate-800">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-16">
+      <h2 class="text-4xl font-bold mb-4">Trò chơi hot nhất</h2>
+      <p class="text-slate-400 max-w-2xl mx-auto">Khám phá những tựa game được yêu thích nhất</p>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="aspect-square bg-gradient-to-br from-red-500 to-orange-600 flex items-center justify-center">
+          <div class="text-6xl">🎲</div>
+        </div>
+        <div class="p-4">
+          <div class="font-bold">Tài Xỉu</div>
+          <div class="text-xs text-slate-500 mt-1">Đang hot</div>
+        </div>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="aspect-square bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center">
+          <div class="text-6xl">🃏</div>
+        </div>
+        <div class="p-4">
+          <div class="font-bold">Poker</div>
+          <div class="text-xs text-slate-500 mt-1">Đang hot</div>
+        </div>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="aspect-square bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center">
+          <div class="text-6xl">🎰</div>
+        </div>
+        <div class="p-4">
+          <div class="font-bold">Nổ Hũ</div>
+          <div class="text-xs text-slate-500 mt-1">Đang hot</div>
+        </div>
+      </div>
+      <div class="card-hover bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="aspect-square bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center">
+          <div class="text-6xl">🀄</div>
+        </div>
+        <div class="p-4">
+          <div class="font-bold">Bầu Cua</div>
+          <div class="text-xs text-slate-500 mt-1">Đang hot</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download" class="py-24 border-t border-slate-800 relative overflow-hidden">
+  <div class="absolute inset-0 opacity-20">
+    <div class="absolute top-0 left-1/4 w-96 h-96 bg-blue-600 rounded-full blur-3xl"></div>
+    <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-600 rounded-full blur-3xl"></div>
+  </div>
+  <div class="relative max-w-4xl mx-auto px-6 text-center">
+    <h2 class="text-4xl md:text-5xl font-black mb-6">Sẵn sàng trải nghiệm?</h2>
+    <p class="text-slate-400 text-lg mb-10">Tải ngay Zundar Play và bắt đầu hành trình của bạn!</p>
+    <div class="flex flex-wrap gap-4 justify-center">
+      <a href="#" class="btn-shine px-10 py-5 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl font-bold text-xl hover:opacity-90 transition shadow-2xl shadow-blue-500/40 flex items-center gap-3">
+        <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396"/></svg>
+        Tải APK (Android)
+      </a>
+    </div>
+    <div class="mt-8 text-sm text-slate-500">
+      Yêu cầu: Android 6.0+ | Dung lượng: 45MB | Ngôn ngữ: Tiếng Việt
+    </div>
+  </div>
+</section>
+
+<section id="support" class="py-24 border-t border-slate-800">
+  <div class="max-w-4xl mx-auto px-6">
+    <div class="text-center mb-12">
+      <h2 class="text-4xl font-bold mb-4">Cần hỗ trợ?</h2>
+      <p class="text-slate-400">Đội ngũ của chúng tôi luôn sẵn sàng giúp đỡ bạn</p>
+    </div>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+        <div class="w-14 h-14 mx-auto bg-blue-500/20 rounded-xl flex items-center justify-center mb-4">
+          <svg class="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+        </div>
+        <div class="font-bold mb-2">Email</div>
+        <div class="text-slate-400 text-sm">support@zundarplay.vn</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+        <div class="w-14 h-14 mx-auto bg-emerald-500/20 rounded-xl flex items-center justify-center mb-4">
+          <svg class="w-8 h-8 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+        </div>
+        <div class="font-bold mb-2">Live Chat</div>
+        <div class="text-slate-400 text-sm">Trò chuyện trực tiếp 24/7</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center">
+        <div class="w-14 h-14 mx-auto bg-orange-500/20 rounded-xl flex items-center justify-center mb-4">
+          <svg class="w-8 h-8 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        </div>
+        <div class="font-bold mb-2">Hướng dẫn</div>
+        <div class="text-slate-400 text-sm">Tài liệu chi tiết, dễ hiểu</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="border-t border-slate-800 py-10 mt-8">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <span class="font-bold">Zundar Play</span>
+      </div>
+      <div class="text-sm text-slate-500">© 2024 Zundar Play. All rights reserved.</div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

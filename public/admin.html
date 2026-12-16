@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Admin Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #0f172a; }
+  ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+  .view { display: none; }
+  .view.active { display: block; animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .sidebar-item { transition: all .15s; border-left: 3px solid transparent; }
+  .sidebar-item.active { background: linear-gradient(90deg, rgba(59,130,246,.18), transparent); border-left-color: #3b82f6; color: #fff; }
+  .badge-premium { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-200">
+
+<div id="loginScreen" style="display:none" class="fixed inset-0 z-[999] flex items-center justify-center p-4">
+  <div style="position:absolute;inset:0;background:radial-gradient(circle at top,#1e293b 0%,#020617 100%);z-index:-1"></div>
+  <div class="w-full max-w-md">
+    <div class="bg-slate-900/70 backdrop-blur-xl border border-slate-700/60 rounded-2xl p-8 shadow-2xl">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 mx-auto bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center mb-3 shadow-lg shadow-blue-500/30">
+          <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        </div>
+        <h1 class="text-2xl font-bold text-white">Admin Portal</h1>
+        <p class="text-slate-400 text-sm mt-1">Đăng nhập để quản lý hệ thống</p>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-slate-300 text-sm mb-2 font-medium">Tên đăng nhập</label>
+          <input id="loginUser" type="text" required autocomplete="username"
+            class="w-full px-4 py-3 bg-slate-800/60 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none transition"
+            placeholder="admin">
+        </div>
+        <div>
+          <label class="block text-slate-300 text-sm mb-2 font-medium">Mật khẩu</label>
+          <input id="loginPass" type="password" required autocomplete="current-password"
+            class="w-full px-4 py-3 bg-slate-800/60 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none transition"
+            placeholder="••••••••">
+        </div>
+        <div id="loginErr" class="hidden bg-red-500/20 border border-red-500/50 text-red-300 text-sm px-4 py-2.5 rounded-lg"></div>
+        <button type="submit"
+          class="w-full py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold rounded-lg hover:opacity-90 transition shadow-lg shadow-blue-500/20">
+          Đăng nhập
+        </button>
+      </form>
+      <p class="text-center text-slate-500 text-xs mt-6">Mặc định: <code class="text-slate-400">admin / admin123</code></p>
+    </div>
+  </div>
+</div>
+
+<div id="appMain" class="hidden flex h-screen overflow-hidden">
+
+  <aside class="w-64 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0">
+    <div class="p-5 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/30">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+        <div>
+          <div class="font-bold text-white">API Manager</div>
+          <div class="text-xs text-slate-500">Admin Panel</div>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+      <a href="#" data-view="dashboard" class="sidebar-item active flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-sm font-medium">Dashboard</span>
+      </a>
+      <a href="#" data-view="users" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-sm font-medium">Tài khoản</span>
+      </a>
+      <a href="#" data-view="apis" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-sm font-medium">Quản lý API</span>
+      </a>
+      <a href="#" data-view="revenue" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-sm font-medium">Thống kê doanh thu</span>
+      </a>
+      <a href="#" data-view="bank" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M5 10V7a2 2 0 012-2h10a2 2 0 012 2v3m-2 0v7a1 1 0 01-1 1H8a1 1 0 01-1-1v-7m4 0v4m0-4h2"/></svg>
+        <span class="text-sm font-medium">Bank & Nạp xu</span>
+      </a>
+      <a href="#" data-view="card" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+        <span class="text-sm font-medium">Thẻ cào</span>
+      </a>
+      <a href="#" data-view="app" class="sidebar-item flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:bg-slate-800/60 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+        <span class="text-sm font-medium">Quản lý ứng dụng</span>
+      </a>
+    </nav>
+    <div class="p-3 border-t border-slate-800">
+      <button onclick="logout()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-red-400 hover:bg-red-500/10 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        <span class="text-sm font-medium">Đăng xuất</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="flex-1 overflow-y-auto">
+    <header class="bg-slate-900/80 backdrop-blur sticky top-0 z-10 border-b border-slate-800 px-6 py-4 flex justify-between items-center">
+      <h1 id="pageTitle" class="text-xl font-bold text-white">Dashboard</h1>
+      <div class="text-sm text-slate-400">Xin chào, <span class="text-white font-semibold">Admin</span></div>
+    </header>
+
+    <div class="p-6">
+
+      <div id="view-dashboard" class="view active space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-gradient-to-br from-blue-600 to-blue-800 p-5 rounded-xl shadow-lg shadow-blue-500/20">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="text-blue-200 text-sm font-medium">Tổng người dùng</div>
+                <div id="statTotalUsers" class="text-3xl font-bold text-white mt-1">-</div>
+              </div>
+              <svg class="w-10 h-10 text-blue-300/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            </div>
+          </div>
+          <div class="bg-gradient-to-br from-purple-600 to-purple-800 p-5 rounded-xl shadow-lg shadow-purple-500/20">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="text-purple-200 text-sm font-medium">Premium</div>
+                <div id="statPremiumUsers" class="text-3xl font-bold text-white mt-1">-</div>
+              </div>
+              <svg class="w-10 h-10 text-purple-300/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            </div>
+          </div>
+          <div class="bg-gradient-to-br from-emerald-600 to-emerald-800 p-5 rounded-xl shadow-lg shadow-emerald-500/20">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="text-emerald-200 text-sm font-medium">Doanh thu tháng</div>
+                <div id="statMonthRevenue" class="text-2xl font-bold text-white mt-1">-</div>
+              </div>
+              <svg class="w-10 h-10 text-emerald-300/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+          </div>
+          <div class="bg-gradient-to-br from-orange-600 to-orange-800 p-5 rounded-xl shadow-lg shadow-orange-500/20">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="text-orange-200 text-sm font-medium">Request tháng</div>
+                <div id="statMonthRequests" class="text-3xl font-bold text-white mt-1">-</div>
+              </div>
+              <svg class="w-10 h-10 text-orange-300/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <h3 class="font-semibold text-white mb-4">Doanh thu theo ngày</h3>
+            <div class="relative h-64"><canvas id="revChart"></canvas></div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <h3 class="font-semibold text-white mb-4">Request theo API</h3>
+            <div class="relative h-64"><canvas id="apiChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-users" class="view space-y-4">
+        <div class="flex justify-between items-center flex-wrap gap-3">
+          <input id="userSearch" placeholder="Tìm theo device_id, username..." class="px-4 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white w-80 focus:border-blue-500 focus:outline-none" oninput="loadUsers()">
+          <button onclick="openUserModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition">+ Thêm tài khoản</button>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead class="bg-slate-800/50">
+                <tr class="text-left text-xs uppercase text-slate-400">
+                  <th class="px-4 py-3">Username / Device ID</th>
+                  <th class="px-4 py-3">Premium</th>
+                  <th class="px-4 py-3">Xu</th>
+                  <th class="px-4 py-3">Requests</th>
+                  <th class="px-4 py-3">Ngày tạo</th>
+                  <th class="px-4 py-3 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="usersTable" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-apis" class="view space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-4 flex-wrap gap-3">
+            <div class="text-sm text-slate-400">Tổng: <span id="apiCount" class="text-white font-bold">-</span> endpoint</div>
+            <div class="flex gap-2">
+              <button onclick="reloadApis()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm">Reload api.txt</button>
+              <input id="apiSearch" placeholder="Tìm API..." class="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm w-64 focus:border-blue-500 focus:outline-none" oninput="filterApis()">
+            </div>
+          </div>
+          <div class="space-y-2 max-h-[600px] overflow-y-auto pr-1" id="apisList"></div>
+        </div>
+      </div>
+
+      <div id="view-revenue" class="view space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="text-sm text-slate-400">Doanh thu hôm nay</div>
+            <div id="todayRevenue" class="text-2xl font-bold text-emerald-400 mt-1">-</div>
+            <div class="text-xs text-slate-500 mt-1"><span id="todayRequests">-</span> requests</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="text-sm text-slate-400">Doanh thu tháng này</div>
+            <div id="monthRevenue" class="text-2xl font-bold text-blue-400 mt-1">-</div>
+            <div class="text-xs text-slate-500 mt-1"><span id="monthRequests">-</span> requests</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+            <div class="text-sm text-slate-400">Tổng xu đã tiêu</div>
+            <div id="monthCoins" class="text-2xl font-bold text-purple-400 mt-1">-</div>
+            <div class="text-xs text-slate-500 mt-1">Trong tháng này</div>
+          </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-4">Biểu đồ doanh thu tháng</h3>
+          <div class="relative h-64"><canvas id="revenueChart2"></canvas></div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-4">Request theo API (tháng này)</h3>
+          <div id="apiBreakdown" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div id="view-bank" class="view space-y-4">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Chờ xử lý</div><div id="paySummaryPending" class="text-2xl font-bold text-yellow-400 mt-1">-</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Thành công</div><div id="paySummaryCompleted" class="text-2xl font-bold text-emerald-400 mt-1">-</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Hết hạn</div><div id="paySummaryExpired" class="text-2xl font-bold text-red-400 mt-1">-</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Tổng tiền đã nạp</div><div id="paySummaryTotalVND" class="text-xl font-bold text-blue-400 mt-1">-</div></div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
+            <h3 class="font-semibold text-white">Tài khoản ngân hàng</h3>
+            <button onclick="openBankModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium text-sm">+ Thêm tài khoản bank</button>
+          </div>
+          <div id="banksList" class="space-y-3"></div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-4">Cấu hình chung</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div><label class="block text-sm text-slate-300 mb-1">Polling (giây)</label><input id="sp_pollInterval" type="number" min="5" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"></div>
+            <div><label class="block text-sm text-slate-300 mb-1">Hết hạn QR (phút)</label><input id="sp_paymentExpiryMin" type="number" min="5" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"></div>
+            <div><label class="block text-sm text-slate-300 mb-1">Tỷ giá (VND/xu)</label><input id="sp_coinValueVND" type="number" min="1" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"></div>
+          </div>
+          <div class="mt-4"><button onclick="saveBankSettings()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">Lưu cấu hình</button></div>
+          <div class="mt-3 p-3 bg-slate-800/50 border border-slate-700 rounded-lg text-xs text-slate-400">
+            <strong class="text-slate-300">Webhook URL:</strong>
+            <code class="text-blue-400" id="webhookUrl"></code>
+            <button onclick="copyWebhook()" class="ml-2 text-blue-400 hover:text-blue-300">Copy</button>
+          </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-4 flex-wrap gap-3">
+            <h3 class="font-semibold text-white">Yêu cầu nạp xu</h3>
+            <div class="flex gap-2 flex-wrap">
+              <select id="payFilterStatus" onchange="loadPayments()" class="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:border-blue-500 focus:outline-none">
+                <option value="all">Tất cả</option>
+                <option value="pending">Chờ xử lý</option>
+                <option value="completed">Thành công</option>
+                <option value="expired">Hết hạn</option>
+              </select>
+              <input id="paySearch" placeholder="Tìm ref / device..." oninput="loadPayments()" class="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm w-64 focus:border-blue-500 focus:outline-none">
+              <button onclick="loadPayments()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">Làm mới</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead class="bg-slate-800/50">
+                <tr class="text-left text-xs uppercase text-slate-400">
+                  <th class="px-4 py-3">Ref / User</th>
+                  <th class="px-4 py-3">Bank</th>
+                  <th class="px-4 py-3">Số tiền</th>
+                  <th class="px-4 py-3">Xu</th>
+                  <th class="px-4 py-3">Trạng thái</th>
+                  <th class="px-4 py-3">Thời gian</th>
+                  <th class="px-4 py-3 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsTable" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-semibold text-white">Log giao dịch SePay</h3>
+            <button onclick="loadSepayLogs()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">Làm mới</button>
+          </div>
+          <div id="sepayLogsList" class="space-y-2 max-h-[400px] overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div id="view-card" class="view space-y-4">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Chờ xử lý</div><div id="cardSummaryPending" class="text-2xl font-bold text-yellow-400 mt-1">-</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Thành công</div><div id="cardSummarySuccess" class="text-2xl font-bold text-emerald-400 mt-1">-</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Thất bại</div><div id="cardSummaryError" class="text-2xl font-bold text-red-400 mt-1">-</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">Tổng tiền thực nhận</div><div id="cardSummaryAmount" class="text-xl font-bold text-blue-400 mt-1">-</div></div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
+            <h3 class="font-semibold text-white">Cấu hình Nappay</h3>
+            <button onclick="testNappay()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium">Test kết nối</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="block text-sm text-slate-300 mb-1">Partner ID</label><input id="np_partnerId" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="YOUR_PARTNER_ID"></div>
+            <div><label class="block text-sm text-slate-300 mb-1">Partner Key</label><input id="np_partnerKey" type="password" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="••••••••••••"></div>
+            <div><label class="block text-sm text-slate-300 mb-1">Phí chiết khấu (%)</label><input id="np_feePercent" type="number" min="0" max="100" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"></div>
+            <div class="flex items-end"><label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer"><input id="np_enabled" type="checkbox" class="w-4 h-4">Kích hoạt thẻ cào</label></div>
+          </div>
+          <div class="mt-4"><button onclick="saveNappayConfig()" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">Lưu cấu hình</button></div>
+          <div id="npTestResult" class="hidden mt-3 px-4 py-2.5 rounded-lg text-sm"></div>
+          <div class="mt-3 p-3 bg-slate-800/50 border border-slate-700 rounded-lg text-xs text-slate-400">
+            <strong class="text-slate-300">Callback URL:</strong>
+            <code class="text-blue-400" id="nappayCallbackUrl"></code>
+            <button onclick="copyNappayCallback()" class="ml-2 text-blue-400 hover:text-blue-300">Copy</button>
+          </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-4">Nhà mạng hỗ trợ</h3>
+          <div id="telcosList" class="space-y-2"></div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-4 flex-wrap gap-3">
+            <h3 class="font-semibold text-white">Lịch sử thẻ cào</h3>
+            <div class="flex gap-2 flex-wrap">
+              <select id="cardFilterStatus" onchange="loadCards()" class="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:border-blue-500 focus:outline-none">
+                <option value="all">Tất cả</option>
+                <option value="pending">Chờ xử lý</option>
+                <option value="success">Thành công</option>
+                <option value="error">Thất bại</option>
+              </select>
+              <input id="cardSearch" placeholder="Tìm request_id / serial..." oninput="loadCards()" class="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm w-64 focus:border-blue-500 focus:outline-none">
+              <button onclick="loadCards()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">Làm mới</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full">
+              <thead class="bg-slate-800/50">
+                <tr class="text-left text-xs uppercase text-slate-400">
+                  <th class="px-4 py-3">Request ID / User</th>
+                  <th class="px-4 py-3">Nhà mạng</th>
+                  <th class="px-4 py-3">Mệnh giá</th>
+                  <th class="px-4 py-3">Serial / Mã</th>
+                  <th class="px-4 py-3">Trạng thái</th>
+                  <th class="px-4 py-3">Xu</th>
+                  <th class="px-4 py-3">Thời gian</th>
+                  <th class="px-4 py-3 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="cardsTable" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-app" class="view space-y-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-2">Trạng thái ứng dụng</h3>
+          <p class="text-xs text-slate-500 mb-4">Bật/tắt toàn bộ app từ xa. App sẽ gọi <code class="text-blue-400">GET /api/app/control</code> để check.</p>
+          <div class="grid grid-cols-2 gap-3">
+            <button id="appStateOn" onclick="setAppState('on')" class="py-4 rounded-lg font-bold text-white transition bg-slate-800 hover:bg-slate-700">
+              <div class="text-lg">BẬT</div>
+              <div class="text-xs text-slate-400 mt-1 font-normal">App chạy bình thường + banner</div>
+            </button>
+            <button id="appStateOff" onclick="setAppState('off')" class="py-4 rounded-lg font-bold text-white transition bg-slate-800 hover:bg-slate-700">
+              <div class="text-lg">TẮT</div>
+              <div class="text-xs text-slate-400 mt-1 font-normal">App đóng hoàn toàn, hiện thông báo</div>
+            </button>
+          </div>
+          <div id="appCurrentState" class="mt-3 text-center text-sm"></div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-semibold text-white">Banner thông báo (hiện khi BẬT)</h3>
+            <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer"><input id="bannerEnabled" type="checkbox" class="w-4 h-4">Hiện banner</label>
+          </div>
+          <div class="grid grid-cols-1 gap-4">
+            <div><label class="block text-sm text-slate-300 mb-1">Tiêu đề</label><input id="bannerTitle" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="Chào mừng đến với app"></div>
+            <div><label class="block text-sm text-slate-300 mb-1">Nội dung</label><textarea id="bannerMessage" rows="3" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="Nội dung thông báo"></textarea></div>
+            <div>
+              <label class="block text-sm text-slate-300 mb-1">Ảnh banner (khuyến nghị 800x400, max 4MB)</label>
+              <input id="bannerImage" type="file" accept="image/*" onchange="handleBannerImage(event)" class="w-full text-sm text-slate-400">
+              <div id="bannerPreview" class="mt-2"></div>
+              <button onclick="clearBannerImage()" class="mt-1 text-xs text-red-400 hover:text-red-300">Xóa ảnh</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-sm text-slate-300 mb-1">Nút (text, tùy chọn)</label><input id="bannerBtnText" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="Xem thêm"></div>
+              <div><label class="block text-sm text-slate-300 mb-1">Nút (URL, tùy chọn)</label><input id="bannerBtnUrl" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="https://..."></div>
+            </div>
+          </div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="font-semibold text-white mb-4">Thông báo khi TẮT ứng dụng</h3>
+          <div class="grid grid-cols-1 gap-4">
+            <div><label class="block text-sm text-slate-300 mb-1">Tiêu đề</label><input id="shutdownTitle" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="Ứng dụng đang được cập nhật"></div>
+            <div><label class="block text-sm text-slate-300 mb-1">Nội dung</label><textarea id="shutdownMessage" rows="3" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="Vui lòng quay lại sau"></textarea></div>
+            <div>
+              <label class="block text-sm text-slate-300 mb-1">Ảnh (tùy chọn)</label>
+              <input id="shutdownImage" type="file" accept="image/*" onchange="handleShutdownImage(event)" class="w-full text-sm text-slate-400">
+              <div id="shutdownPreview" class="mt-2"></div>
+              <button onclick="clearShutdownImage()" class="mt-1 text-xs text-red-400 hover:text-red-300">Xóa ảnh</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-sm text-slate-300 mb-1">Nút (text, tùy chọn)</label><input id="shutdownBtnText" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="Cập nhật ngay"></div>
+              <div><label class="block text-sm text-slate-300 mb-1">Nút (URL, tùy chọn)</label><input id="shutdownBtnUrl" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="https://play.google.com/..."></div>
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <button onclick="saveAppControl()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">LƯU TẤT CẢ</button>
+          <button onclick="loadAppControl()" class="px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-lg">Tải lại</button>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<div id="userModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur z-50 flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div class="p-5 border-b border-slate-800 flex justify-between items-center sticky top-0 bg-slate-900">
+      <h3 id="userModalTitle" class="font-bold text-white text-lg">Chi tiết tài khoản</h3>
+      <button onclick="closeUserModal()" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+    </div>
+    <div id="userModalBody" class="p-5 space-y-4"></div>
+  </div>
+</div>
+
+<div id="bankModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur z-50 flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div class="p-5 border-b border-slate-800 flex justify-between items-center sticky top-0 bg-slate-900">
+      <h3 id="bankModalTitle" class="font-bold text-white text-lg">Thêm tài khoản bank</h3>
+      <button onclick="closeBankModal()" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+    </div>
+    <div id="bankModalBody" class="p-5 space-y-4"></div>
+  </div>
+</div>
+<script>
+let token = localStorage.getItem('admin_token');
+
+function showLoginScreen() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('appMain').classList.add('hidden');
+}
+function showApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appMain').classList.remove('hidden');
+}
+
+let currentUsers = [];
+let currentApis = [];
+let currentBanks = [];
+let currentCards = [];
+let charts = {};
+let appControlImages = { banner: '', shutdown: '' };
+
+function fmtVND(n) {
+  return new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' ₫';
+}
+function fmtDate(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts);
+  return d.toLocaleDateString('vi-VN') + ' ' + d.toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'});
+}
+function logout() {
+  localStorage.removeItem('admin_token');
+  token = null;
+  showLoginScreen();
+}
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    ...opts,
+    headers: {
+      'Authorization': 'Bearer ' + token,
+      'Content-Type': 'application/json',
+      ...(opts.headers || {}),
+    },
+  });
+  if (r.status === 401) { logout(); throw new Error('Unauthorized'); }
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Error');
+  return j;
+}
+
+document.querySelectorAll('.sidebar-item').forEach(el => {
+  el.addEventListener('click', (e) => {
+    e.preventDefault();
+    const view = el.dataset.view;
+    document.querySelectorAll('.sidebar-item').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('view-' + view).classList.add('active');
+    document.getElementById('pageTitle').textContent = el.querySelector('span').textContent;
+    if (view === 'dashboard') loadDashboard();
+    if (view === 'users') loadUsers();
+    if (view === 'apis') loadApis();
+    if (view === 'revenue') loadRevenue();
+    if (view === 'bank') loadBankTab();
+    if (view === 'card') loadCardTab();
+    if (view === 'app') loadAppControl();
+  });
+});
+
+async function loadDashboard() {
+  try {
+    const { stats } = await api('/api/admin/stats');
+    document.getElementById('statTotalUsers').textContent = stats.totalUsers;
+    document.getElementById('statPremiumUsers').textContent = stats.premiumUsers;
+    document.getElementById('statMonthRevenue').textContent = fmtVND(stats.monthRevenue);
+    document.getElementById('statMonthRequests').textContent = stats.monthRequests;
+
+    const days = Object.keys(stats.byDay).sort();
+    const revData = days.map(d => stats.byDay[d].revenue);
+    const labels = days.map(d => d.slice(5));
+
+    if (charts.rev) charts.rev.destroy();
+    charts.rev = new Chart(document.getElementById('revChart'), {
+      type: 'line',
+      data: { labels, datasets: [{ label: 'Doanh thu', data: revData, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.15)', fill: true, tension: 0.35, pointRadius: 4, pointBackgroundColor: '#10b981' }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(148,163,184,0.1)' }, ticks: { color: '#94a3b8' } }, y: { grid: { color: 'rgba(148,163,184,0.1)' }, ticks: { color: '#94a3b8', callback: v => fmtVND(v) } } } }
+    });
+
+    const apiGroups = Object.keys(stats.byApi);
+    const apiReqs = apiGroups.map(g => stats.byApi[g].requests);
+    const colors = ['#3b82f6','#8b5cf6','#10b981','#f59e0b','#ef4444','#06b6d4','#ec4899','#84cc16','#f97316','#6366f1'];
+
+    if (charts.api) charts.api.destroy();
+    charts.api = new Chart(document.getElementById('apiChart'), {
+      type: 'doughnut',
+      data: { labels: apiGroups, datasets: [{ data: apiReqs, backgroundColor: colors.slice(0, apiGroups.length), borderWidth: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 11 } } } } }
+    });
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+async function loadUsers() {
+  try {
+    const q = document.getElementById('userSearch').value.trim();
+    const { users } = await api('/api/admin/users?search=' + encodeURIComponent(q));
+    currentUsers = users;
+    const tbody = document.getElementById('usersTable');
+    if (!users.length) { tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">Chưa có tài khoản nào</td></tr>'; return; }
+    tbody.innerHTML = users.map(u => `
+      <tr class="hover:bg-slate-800/40">
+        <td class="px-4 py-3"><div class="text-white font-medium">${escapeHtml(u.username)}</div><div class="text-xs text-slate-500 font-mono">${escapeHtml(u.device_id)}</div></td>
+        <td class="px-4 py-3">${u.premiumActive ? `<span class="badge-premium text-white text-xs font-bold px-2 py-1 rounded-md">PREMIUM${u.premiumExpiry ? ' • ' + new Date(u.premiumExpiry).toLocaleDateString('vi-VN') : ' • ∞'}</span>` : `<span class="bg-slate-700 text-slate-400 text-xs font-bold px-2 py-1 rounded-md">FREE</span>`}</td>
+        <td class="px-4 py-3 text-yellow-400 font-semibold">${u.coins}</td>
+        <td class="px-4 py-3 text-slate-300">${u.totalRequests || 0}</td>
+        <td class="px-4 py-3 text-slate-400 text-sm">${fmtDate(u.createdAt)}</td>
+        <td class="px-4 py-3 text-right whitespace-nowrap">
+          <button onclick="openUserModal('${u.id}')" class="px-2.5 py-1 text-blue-400 hover:bg-blue-500/10 rounded text-sm">Sửa</button>
+          <button onclick="deleteUser('${u.id}')" class="px-2.5 py-1 text-red-400 hover:bg-red-500/10 rounded text-sm">Xóa</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+function openUserModal(id) {
+  const modal = document.getElementById('userModal');
+  const body = document.getElementById('userModalBody');
+  const title = document.getElementById('userModalTitle');
+  if (!id) {
+    title.textContent = 'Thêm tài khoản mới';
+    body.innerHTML = `
+      <div><label class="block text-sm text-slate-300 mb-1">Device ID *</label><input id="m_device_id" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="VD: abc123xyz"></div>
+      <div><label class="block text-sm text-slate-300 mb-1">Username</label><input id="m_username" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="Tên hiển thị"></div>
+      <div><label class="block text-sm text-slate-300 mb-1">Số xu ban đầu</label><input id="m_coins" type="number" value="100" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"></div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="saveNewUser()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">Tạo tài khoản</button>
+        <button onclick="closeUserModal()" class="flex-1 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg">Hủy</button>
+      </div>`;
+  } else {
+    const u = currentUsers.find(x => x.id === id);
+    if (!u) return;
+    title.textContent = 'Chỉnh sửa: ' + u.username;
+    body.innerHTML = `
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div class="bg-slate-800/50 p-3 rounded-lg"><div class="text-slate-400">Device ID</div><div class="font-mono text-white text-xs mt-1 break-all">${escapeHtml(u.device_id)}</div></div>
+        <div class="bg-slate-800/50 p-3 rounded-lg"><div class="text-slate-400">Trạng thái</div><div class="text-white mt-1">${u.premiumActive ? 'Premium' : 'Free'}</div></div>
+      </div>
+      <div><label class="block text-sm text-slate-300 mb-1">Username</label><input id="m_username" value="${escapeHtml(u.username)}" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"></div>
+      <div class="border-t border-slate-800 pt-4">
+        <label class="block text-sm text-slate-300 mb-2">Trạng thái Premium</label>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="setPremium('${u.id}', true, null)" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium">∞ Vĩnh viễn</button>
+          <button onclick="setPremium('${u.id}', true, 7)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">+7 ngày</button>
+          <button onclick="setPremium('${u.id}', true, 30)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">+30 ngày</button>
+          <button onclick="setPremium('${u.id}', false, 0)" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium">Hủy Premium</button>
+        </div>
+      </div>
+      <div class="border-t border-slate-800 pt-4">
+        <label class="block text-sm text-slate-300 mb-1">Số xu hiện tại: <span class="text-yellow-400 font-bold">${u.coins}</span></label>
+        <div class="flex gap-2 mt-2 flex-wrap"><input id="m_addCoins" type="number" placeholder="Số xu" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"><button onclick="addCoins('${u.id}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium">+ Thêm</button></div>
+        <div class="flex gap-2 mt-2 flex-wrap"><input id="m_setCoins" type="number" value="${u.coins}" class="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"><button onclick="setCoins('${u.id}')" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">Đặt</button></div>
+      </div>
+      <div class="border-t border-slate-800 pt-4"><label class="block text-sm text-slate-300 mb-1">Ghi chú</label><textarea id="m_note" rows="2" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none">${escapeHtml(u.note || '')}</textarea></div>
+      <div class="border-t border-slate-800 pt-4 flex gap-3">
+        <button onclick="saveUser('${u.id}')" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">Lưu thay đổi</button>
+        <button onclick="deleteUser('${u.id}', true)" class="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium">Xóa</button>
+      </div>`;
+  }
+  modal.classList.remove('hidden');
+}
+function closeUserModal() { document.getElementById('userModal').classList.add('hidden'); }
+
+async function saveNewUser() {
+  const device_id = document.getElementById('m_device_id').value.trim();
+  const username = document.getElementById('m_username').value.trim();
+  const coins = parseInt(document.getElementById('m_coins').value) || 0;
+  if (!device_id) return alert('Vui lòng nhập Device ID');
+  try { await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ device_id, username, coins }) }); closeUserModal(); loadUsers(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function saveUser(id) {
+  const username = document.getElementById('m_username').value.trim();
+  const note = document.getElementById('m_note').value;
+  try { await api('/api/admin/users/' + id, { method: 'PUT', body: JSON.stringify({ username, note }) }); closeUserModal(); loadUsers(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function setPremium(id, premium, days) {
+  try { await api('/api/admin/users/' + id, { method: 'PUT', body: JSON.stringify({ premium, premiumDays: days }) }); openUserModal(id); loadUsers(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function addCoins(id) {
+  const addCoins = parseInt(document.getElementById('m_addCoins').value) || 0;
+  if (!addCoins) return;
+  try { await api('/api/admin/users/' + id, { method: 'PUT', body: JSON.stringify({ addCoins }) }); openUserModal(id); loadUsers(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function setCoins(id) {
+  const coins = parseInt(document.getElementById('m_setCoins').value) || 0;
+  try { await api('/api/admin/users/' + id, { method: 'PUT', body: JSON.stringify({ coins }) }); openUserModal(id); loadUsers(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function deleteUser(id, fromModal) {
+  if (!confirm('Xác nhận xóa tài khoản này?')) return;
+  try { await api('/api/admin/users/' + id, { method: 'DELETE' }); if (fromModal) closeUserModal(); loadUsers(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+async function loadApis() {
+  try {
+    const { apis } = await api('/api/admin/apis');
+    currentApis = apis;
+    document.getElementById('apiCount').textContent = apis.length;
+    filterApis();
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function reloadApis() {
+  if (!confirm('Parse lại api.txt và ghi đè danh sách API hiện tại?')) return;
+  try {
+    const j = await api('/api/admin/apis/reload', { method: 'POST' });
+    alert(`Đã reload ${j.count} endpoints`);
+    loadApis();
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+function filterApis() {
+  const q = (document.getElementById('apiSearch').value || '').toLowerCase();
+  const list = currentApis.filter(a => a.path.toLowerCase().includes(q) || a.group.toLowerCase().includes(q) || a.originalUrl.toLowerCase().includes(q));
+  const el = document.getElementById('apisList');
+  if (!list.length) { el.innerHTML = '<div class="text-center text-slate-500 py-8">Không có API</div>'; return; }
+  el.innerHTML = list.map(a => `
+    <div class="flex items-center justify-between p-3 bg-slate-800/40 hover:bg-slate-800 rounded-lg border border-slate-800">
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded">${escapeHtml(a.group)}</span>
+          <span class="text-xs text-slate-500 font-mono">/${escapeHtml(a.path)}</span>
+          ${a.enabled ? '<span class="text-xs text-emerald-400">ON</span>' : '<span class="text-xs text-red-400">OFF</span>'}
+        </div>
+        <div class="text-xs text-slate-500 mt-1 font-mono truncate">→ ${escapeHtml(a.originalUrl)}</div>
+      </div>
+      <div class="flex gap-2 ml-3"><button onclick="toggleApi('${a.id}', ${!a.enabled})" class="px-3 py-1 text-xs ${a.enabled ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white rounded">${a.enabled ? 'Tắt' : 'Bật'}</button></div>
+    </div>`).join('');
+}
+async function toggleApi(id, enabled) {
+  try { await api('/api/admin/apis/' + id, { method: 'PUT', body: JSON.stringify({ enabled }) }); loadApis(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+async function loadRevenue() {
+  try {
+    const { stats } = await api('/api/admin/stats');
+    document.getElementById('todayRevenue').textContent = fmtVND(stats.todayRevenue);
+    document.getElementById('todayRequests').textContent = stats.todayRequests;
+    document.getElementById('monthRevenue').textContent = fmtVND(stats.monthRevenue);
+    document.getElementById('monthRequests').textContent = stats.monthRequests;
+    document.getElementById('monthCoins').textContent = stats.monthCoinsSpent;
+
+    const days = Object.keys(stats.byDay).sort();
+    const labels = days.map(d => d.slice(5));
+    const data = days.map(d => stats.byDay[d].revenue);
+
+    if (charts.rev2) charts.rev2.destroy();
+    charts.rev2 = new Chart(document.getElementById('revenueChart2'), {
+      type: 'bar',
+      data: { labels, datasets: [{ label: 'Doanh thu', data, backgroundColor: 'rgba(59,130,246,0.7)', borderRadius: 6 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: '#94a3b8' } }, y: { grid: { color: 'rgba(148,163,184,0.1)' }, ticks: { color: '#94a3b8', callback: v => fmtVND(v) } } } }
+    });
+
+    const apiGroups = Object.entries(stats.byApi).sort((a, b) => b[1].revenue - a[1].revenue);
+    const el = document.getElementById('apiBreakdown');
+    if (!apiGroups.length) { el.innerHTML = '<div class="text-slate-500 text-center py-4">Chưa có dữ liệu</div>'; return; }
+    const maxRev = apiGroups[0][1].revenue || 1;
+    el.innerHTML = apiGroups.map(([group, s]) => `
+      <div>
+        <div class="flex justify-between text-sm mb-1"><span class="text-white font-medium">${escapeHtml(group)}</span><span class="text-slate-400">${s.requests} req • ${fmtVND(s.revenue)}</span></div>
+        <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-blue-500 to-purple-500" style="width: ${(s.revenue / maxRev * 100).toFixed(1)}%"></div></div>
+      </div>`).join('');
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+async function loadBankTab() {
+  await loadBankSettings();
+  await loadBanks();
+  await loadPayments();
+  await loadSepayLogs();
+}
+async function loadBankSettings() {
+  try {
+    const { settings } = await api('/api/admin/settings');
+    document.getElementById('sp_pollInterval').value = settings.pollInterval;
+    document.getElementById('sp_paymentExpiryMin').value = settings.paymentExpiryMin;
+    document.getElementById('sp_coinValueVND').value = settings.coinValueVND;
+    document.getElementById('webhookUrl').textContent = location.origin + '/api/sepay/webhook';
+  } catch (e) { console.error(e); }
+}
+async function saveBankSettings() {
+  try {
+    await api('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ pollInterval: parseInt(document.getElementById('sp_pollInterval').value) || 10, paymentExpiryMin: parseInt(document.getElementById('sp_paymentExpiryMin').value) || 15, coinValueVND: parseInt(document.getElementById('sp_coinValueVND').value) || 1000 }) });
+    alert('Đã lưu cấu hình');
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+async function loadBanks() {
+  try {
+    const { banks } = await api('/api/admin/banks');
+    currentBanks = banks;
+    const el = document.getElementById('banksList');
+    if (!banks.length) { el.innerHTML = '<div class="text-center text-slate-500 py-8">Chưa có tài khoản bank nào. Bấm "Thêm tài khoản bank" để bắt đầu.</div>'; return; }
+    el.innerHTML = banks.map(b => `
+      <div class="flex items-center justify-between p-4 bg-slate-800/40 border border-slate-800 rounded-lg flex-wrap gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap mb-1">
+            <span class="text-sm font-bold text-white">${escapeHtml(b.bankId)}</span>
+            <span class="text-xs font-mono text-slate-400">${escapeHtml(b.accountNo)}</span>
+            ${b.isDefault ? '<span class="text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded font-bold">DEFAULT</span>' : ''}
+            ${b.enabled ? '<span class="text-xs text-emerald-400">ON</span>' : '<span class="text-xs text-red-400">OFF</span>'}
+          </div>
+          <div class="text-xs text-slate-400">${escapeHtml(b.accountName)}</div>
+          <div class="text-xs text-slate-500 mt-1">Token: <code class="text-slate-400">${escapeHtml(b.tokenMasked || '(none)')}</code></div>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button onclick="testBank('${b.id}')" class="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded">Test</button>
+          <button onclick="openBankModal('${b.id}')" class="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded">Sửa</button>
+          <button onclick="deleteBank('${b.id}')" class="px-3 py-1.5 text-xs bg-red-600 hover:bg-red-700 text-white rounded">Xóa</button>
+        </div>
+      </div>`).join('');
+  } catch (e) { console.error(e); }
+}
+
+function openBankModal(id) {
+  const modal = document.getElementById('bankModal');
+  const body = document.getElementById('bankModalBody');
+  const title = document.getElementById('bankModalTitle');
+  const bank = id ? currentBanks.find(b => b.id === id) : null;
+  title.textContent = bank ? 'Sửa: ' + bank.bankId : 'Thêm tài khoản bank';
+  const bankOptions = ['TPB','VCB','ACB','BIDV','TCB','MBB','VPB','STB','HDB','SHB','OCB','MSB','VIB','EIB','SCB','LPB','ABB','Eximbank','NCB','VietinBank','Agribank','Vietcombank','Techcombank','MBBank','TPBank'];
+  body.innerHTML = `
+    <div><label class="block text-sm text-slate-300 mb-1">Mã ngân hàng *</label><select id="bm_bankId" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none">${bankOptions.map(x => `<option value="${x}">${x}</option>`).join('')}</select></div>
+    <div><label class="block text-sm text-slate-300 mb-1">Số tài khoản *</label><input id="bm_accountNo" value="${bank ? escapeHtml(bank.accountNo) : ''}" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="10005961614"></div>
+    <div><label class="block text-sm text-slate-300 mb-1">Tên chủ tài khoản</label><input id="bm_accountName" value="${bank ? escapeHtml(bank.accountName) : ''}" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="NGUYEN VAN A"></div>
+    <div><label class="block text-sm text-slate-300 mb-1">SePay API Token ${bank ? '<span class="text-xs text-slate-500">(để trống nếu không đổi)</span>' : '*'}</label><input id="bm_token" type="password" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none" placeholder="${bank && bank.hasToken ? bank.tokenMasked + ' (nhập mới để đổi)' : 'Nhập token SePay'}"></div>
+    <div><label class="block text-sm text-slate-300 mb-1">QR Template</label><select id="bm_qrTemplate" class="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white focus:border-blue-500 focus:outline-none"><option value="compact">compact</option><option value="qronly">qronly</option><option value="qr_only">qr_only</option><option value="print">print</option></select></div>
+    <div class="flex gap-4">
+      <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer"><input id="bm_enabled" type="checkbox" class="w-4 h-4" ${bank ? (bank.enabled ? 'checked' : '') : 'checked'}> Kích hoạt</label>
+      <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer"><input id="bm_isDefault" type="checkbox" class="w-4 h-4" ${bank && bank.isDefault ? 'checked' : ''}> Đặt làm mặc định</label>
+    </div>
+    <div class="flex gap-3 pt-2">
+      <button onclick="saveBank('${bank ? bank.id : ''}')" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">${bank ? 'Lưu thay đổi' : 'Thêm bank'}</button>
+      <button onclick="closeBankModal()" class="flex-1 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg">Hủy</button>
+    </div>`;
+  if (bank) { document.getElementById('bm_bankId').value = bank.bankId; document.getElementById('bm_qrTemplate').value = bank.qrTemplate; }
+  modal.classList.remove('hidden');
+}
+function closeBankModal() { document.getElementById('bankModal').classList.add('hidden'); }
+
+async function saveBank(id) {
+  const body = { bankId: document.getElementById('bm_bankId').value, accountNo: document.getElementById('bm_accountNo').value.trim(), accountName: document.getElementById('bm_accountName').value.trim(), qrTemplate: document.getElementById('bm_qrTemplate').value, enabled: document.getElementById('bm_enabled').checked, isDefault: document.getElementById('bm_isDefault').checked };
+  const tok = document.getElementById('bm_token').value.trim();
+  if (tok.length > 10) body.token = tok;
+  if (!body.accountNo) return alert('Vui lòng nhập số tài khoản');
+  if (!id && !body.token) return alert('Vui lòng nhập token');
+  try { if (id) await api('/api/admin/banks/' + id, { method: 'PUT', body: JSON.stringify(body) }); else await api('/api/admin/banks', { method: 'POST', body: JSON.stringify(body) }); closeBankModal(); loadBanks(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function deleteBank(id) {
+  if (!confirm('Xóa tài khoản bank này?')) return;
+  try { await api('/api/admin/banks/' + id, { method: 'DELETE' }); loadBanks(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function testBank(id) {
+  try { const j = await api('/api/admin/banks/' + id + '/test', { method: 'POST' }); alert(`Kết nối OK — tìm thấy ${j.count} giao dịch gần đây`); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+function copyWebhook() {
+  const el = document.getElementById('webhookUrl');
+  navigator.clipboard.writeText(el.textContent);
+  const t = document.createElement('span'); t.textContent = ' Đã copy'; t.className = 'text-emerald-400 ml-1';
+  el.parentElement.appendChild(t); setTimeout(() => t.remove(), 1500);
+}
+
+async function loadPayments() {
+  try {
+    const status = document.getElementById('payFilterStatus').value;
+    const search = document.getElementById('paySearch').value.trim();
+    const j = await api(`/api/admin/payments?status=${status}&search=${encodeURIComponent(search)}`);
+    document.getElementById('paySummaryPending').textContent = j.summary.pending;
+    document.getElementById('paySummaryCompleted').textContent = j.summary.completed;
+    document.getElementById('paySummaryExpired').textContent = j.summary.expired;
+    document.getElementById('paySummaryTotalVND').textContent = fmtVND(j.summary.totalVND);
+    const tbody = document.getElementById('paymentsTable');
+    if (!j.payments.length) { tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500">Chưa có yêu cầu nào</td></tr>'; return; }
+    tbody.innerHTML = j.payments.map(p => {
+      const statusBadge = { pending: '<span class="bg-yellow-500/20 text-yellow-400 text-xs font-bold px-2 py-1 rounded-md">Chờ</span>', completed: '<span class="bg-emerald-500/20 text-emerald-400 text-xs font-bold px-2 py-1 rounded-md">Xong</span>', expired: '<span class="bg-red-500/20 text-red-400 text-xs font-bold px-2 py-1 rounded-md">Hết hạn</span>' }[p.status] || '';
+      const actionBtns = p.status === 'pending' ? `<button onclick="confirmPayment('${p.id}')" class="px-2.5 py-1 text-emerald-400 hover:bg-emerald-500/10 rounded text-sm">Xác nhận</button><button onclick="cancelPayment('${p.id}')" class="px-2.5 py-1 text-red-400 hover:bg-red-500/10 rounded text-sm">Hủy</button>` : '';
+      return `<tr class="hover:bg-slate-800/40"><td class="px-4 py-3"><div class="text-white font-mono text-sm">${escapeHtml(p.ref)}</div><div class="text-xs text-slate-500">${escapeHtml(p.username || '')} • ${escapeHtml(p.device_id.slice(0,10))}...</div></td><td class="px-4 py-3 text-xs text-slate-400">${escapeHtml(p.bank_name || '-')}</td><td class="px-4 py-3 text-emerald-400 font-semibold">${fmtVND(p.amount)}</td><td class="px-4 py-3 text-yellow-400 font-semibold">+${p.coins}</td><td class="px-4 py-3">${statusBadge}</td><td class="px-4 py-3 text-slate-400 text-xs">${fmtDate(p.createdAt)}</td><td class="px-4 py-3 text-right whitespace-nowrap">${actionBtns}</td></tr>`;
+    }).join('');
+  } catch (e) { console.error(e); }
+}
+async function confirmPayment(id) { if (!confirm('Xác nhận đã nhận được tiền và cộng xu cho user?')) return; try { await api('/api/admin/payments/' + id + '/confirm', { method: 'POST' }); loadPayments(); } catch (e) { alert('Lỗi: ' + e.message); } }
+async function cancelPayment(id) { if (!confirm('Hủy yêu cầu nạp này?')) return; try { await api('/api/admin/payments/' + id + '/cancel', { method: 'POST' }); loadPayments(); } catch (e) { alert('Lỗi: ' + e.message); } }
+
+async function loadSepayLogs() {
+  try {
+    const { logs } = await api('/api/admin/sepay/logs');
+    const el = document.getElementById('sepayLogsList');
+    if (!logs.length) { el.innerHTML = '<div class="text-center text-slate-500 py-6">Chưa có log giao dịch nào</div>'; return; }
+    el.innerHTML = logs.map(l => {
+      const refMatch = (l.content || '').toUpperCase().match(/NAPTIEN[A-Z0-9]{6,16}|KEOCALL[A-Z0-9]{6,16}|TOOL[A-Z0-9]{6,16}/);
+      const srcBadge = l.source === 'webhook' ? '<span class="text-xs bg-purple-500/20 text-purple-400 px-1.5 py-0.5 rounded">webhook</span>' : '<span class="text-xs bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">poll</span>';
+      const bankBadge = l.bank_name ? `<span class="text-xs bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded">${escapeHtml(l.bank_name)}</span>` : '';
+      return `<div class="flex items-start justify-between p-3 bg-slate-800/40 border border-slate-800 rounded-lg"><div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><span class="text-emerald-400 font-bold">+${fmtVND(l.amount)}</span> ${srcBadge} ${bankBadge} ${refMatch ? `<span class="text-xs bg-yellow-500/20 text-yellow-400 px-1.5 py-0.5 rounded font-mono">${refMatch[0]}</span>` : ''}</div><div class="text-xs text-slate-400 mt-1 truncate">${escapeHtml(l.content || '(không có nội dung)')}</div></div><div class="text-xs text-slate-500 ml-3 whitespace-nowrap">${fmtDate(l.timestamp)}</div></div>`;
+    }).join('');
+  } catch (e) { console.error(e); }
+}
+
+async function loadCardTab() {
+  await loadNappayConfig();
+  await loadCards();
+}
+async function loadNappayConfig() {
+  try {
+    const { config } = await api('/api/admin/nappay/config');
+    window._currentTelcos = config.telcos || [];
+    document.getElementById('np_partnerId').value = config.partnerId || '';
+    document.getElementById('np_partnerKey').placeholder = config.hasPartnerKey ? config.partnerKeyMasked + ' (nhập mới để đổi)' : 'Nhập partner_key';
+    document.getElementById('np_feePercent').value = config.feePercent || 0;
+    document.getElementById('np_enabled').checked = !!config.enabled;
+    document.getElementById('nappayCallbackUrl').textContent = config.callbackUrl || (location.origin + '/api/nappay/callback');
+    renderTelcos(config.telcos || []);
+  } catch (e) { console.error(e); }
+}
+function renderTelcos(telcos) {
+  const el = document.getElementById('telcosList');
+  if (!telcos.length) { el.innerHTML = '<div class="text-slate-500 text-sm">Chưa có nhà mạng nào</div>'; return; }
+  el.innerHTML = telcos.map((t, i) => `
+    <div class="flex items-center justify-between p-3 bg-slate-800/40 border border-slate-800 rounded-lg flex-wrap gap-2">
+      <div class="flex items-center gap-3 flex-1 min-w-0">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" class="w-4 h-4 telco-toggle" data-idx="${i}" ${t.enabled ? 'checked' : ''}>
+          <span class="text-sm font-bold text-white">${escapeHtml(t.name)}</span>
+          <span class="text-xs text-slate-500 font-mono">${escapeHtml(t.code)}</span>
+        </label>
+        <span class="text-xs text-slate-500">${(t.values || []).map(v => (v/1000) + 'k').join(' / ')}</span>
+      </div>
+    </div>`).join('');
+  el.querySelectorAll('.telco-toggle').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const idx = parseInt(cb.dataset.idx);
+      if (!window._currentTelcos) return;
+      window._currentTelcos[idx].enabled = cb.checked;
+    });
+  });
+}
+async function saveNappayConfig() {
+  try {
+    const telcos = window._currentTelcos || [];
+    const body = {
+      partnerId: document.getElementById('np_partnerId').value.trim(),
+      feePercent: parseInt(document.getElementById('np_feePercent').value) || 0,
+      enabled: document.getElementById('np_enabled').checked,
+      telcos,
+    };
+    const pk = document.getElementById('np_partnerKey').value.trim();
+    if (pk.length > 10) body.partnerKey = pk;
+    await api('/api/admin/nappay/config', { method: 'PUT', body: JSON.stringify(body) });
+    alert('Đã lưu cấu hình');
+    loadNappayConfig();
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function testNappay() {
+  const r = document.getElementById('npTestResult');
+  r.className = 'mt-3 px-4 py-2.5 rounded-lg text-sm bg-blue-500/20 border border-blue-500/50 text-blue-300';
+  r.textContent = 'Đang kiểm tra kết nối Nappay...';
+  r.classList.remove('hidden');
+  try {
+    const j = await api('/api/admin/nappay/test', { method: 'POST' });
+    r.className = 'mt-3 px-4 py-2.5 rounded-lg text-sm bg-emerald-500/20 border border-emerald-500/50 text-emerald-300';
+    r.textContent = 'Kết nối OK — HTTP ' + (j.httpStatus || 200);
+  } catch (e) {
+    r.className = 'mt-3 px-4 py-2.5 rounded-lg text-sm bg-red-500/20 border border-red-500/50 text-red-300';
+    r.textContent = 'Lỗi: ' + e.message;
+  }
+}
+function copyNappayCallback() {
+  const el = document.getElementById('nappayCallbackUrl');
+  navigator.clipboard.writeText(el.textContent);
+  const t = document.createElement('span'); t.textContent = ' Đã copy'; t.className = 'text-emerald-400 ml-1';
+  el.parentElement.appendChild(t); setTimeout(() => t.remove(), 1500);
+}
+
+async function loadCards() {
+  try {
+    const status = document.getElementById('cardFilterStatus').value;
+    const search = document.getElementById('cardSearch').value.trim();
+    const j = await api(`/api/admin/cards?status=${status}&search=${encodeURIComponent(search)}`);
+    document.getElementById('cardSummaryPending').textContent = j.summary.pending;
+    document.getElementById('cardSummarySuccess').textContent = j.summary.success;
+    document.getElementById('cardSummaryError').textContent = j.summary.error;
+    document.getElementById('cardSummaryAmount').textContent = fmtVND(j.summary.totalAmount);
+    currentCards = j.cards;
+    const tbody = document.getElementById('cardsTable');
+    if (!j.cards.length) { tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">Chưa có thẻ nào</td></tr>'; return; }
+    tbody.innerHTML = j.cards.map(c => {
+      const statusBadge = { pending: '<span class="bg-yellow-500/20 text-yellow-400 text-xs font-bold px-2 py-1 rounded-md">Chờ</span>', success: '<span class="bg-emerald-500/20 text-emerald-400 text-xs font-bold px-2 py-1 rounded-md">Thành công</span>', error: '<span class="bg-red-500/20 text-red-400 text-xs font-bold px-2 py-1 rounded-md">Lỗi</span>' }[c.status] || '';
+      const actionBtns = c.status === 'pending' ? `<button onclick="confirmCard('${c.id}')" class="px-2.5 py-1 text-emerald-400 hover:bg-emerald-500/10 rounded text-sm">Xác nhận</button><button onclick="cancelCard('${c.id}')" class="px-2.5 py-1 text-red-400 hover:bg-red-500/10 rounded text-sm">Hủy</button>` : '';
+      return `<tr class="hover:bg-slate-800/40">
+        <td class="px-4 py-3"><div class="text-white font-mono text-sm">${escapeHtml(c.request_id)}</div><div class="text-xs text-slate-500">${escapeHtml(c.username || '')} • ${escapeHtml(c.device_id.slice(0,10))}...</div></td>
+        <td class="px-4 py-3 text-xs"><span class="text-white font-bold">${escapeHtml(c.telco_name || c.telco)}</span></td>
+        <td class="px-4 py-3 text-emerald-400 font-semibold">${fmtVND(c.amount)}</td>
+        <td class="px-4 py-3 text-xs font-mono text-slate-400">${escapeHtml(c.serial)}<br><span class="text-slate-500">${escapeHtml(c.code_masked || '')}</span></td>
+        <td class="px-4 py-3">${statusBadge}<div class="text-xs text-slate-500 mt-1">${escapeHtml(c.nappay_message || '')}</div></td>
+        <td class="px-4 py-3 text-yellow-400 font-semibold">${c.coins_credited ? '+' + c.coins_credited : '-'}</td>
+        <td class="px-4 py-3 text-slate-400 text-xs">${fmtDate(c.createdAt)}</td>
+        <td class="px-4 py-3 text-right whitespace-nowrap">${actionBtns}</td>
+      </tr>`;
+    }).join('');
+  } catch (e) { console.error(e); }
+}
+async function confirmCard(id) {
+  const c = currentCards.find(x => x.id === id);
+  if (!c) return;
+  const amt = prompt('Số tiền thực nhận (VND):', c.amount);
+  if (amt === null) return;
+  try {
+    await api('/api/admin/cards/' + id + '/confirm', { method: 'POST', body: JSON.stringify({ amount: parseInt(amt) || c.amount }) });
+    loadCards();
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+async function cancelCard(id) {
+  if (!confirm('Hủy thẻ này?')) return;
+  try { await api('/api/admin/cards/' + id + '/cancel', { method: 'POST' }); loadCards(); } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+function updateAppStateUI(state) {
+  const onBtn = document.getElementById('appStateOn');
+  const offBtn = document.getElementById('appStateOff');
+  const curEl = document.getElementById('appCurrentState');
+  onBtn.className = 'py-4 rounded-lg font-bold text-white transition ' + (state === 'on' ? 'bg-emerald-600 ring-2 ring-emerald-400' : 'bg-slate-800 hover:bg-slate-700');
+  offBtn.className = 'py-4 rounded-lg font-bold text-white transition ' + (state === 'off' ? 'bg-red-600 ring-2 ring-red-400' : 'bg-slate-800 hover:bg-slate-700');
+  curEl.innerHTML = state === 'on'
+    ? '<span class="text-emerald-400">● Đang BẬT — app hoạt động bình thường</span>'
+    : '<span class="text-red-400">● Đang TẮT — app sẽ đóng hoàn toàn</span>';
+}
+
+async function loadAppControl() {
+  try {
+    const j = await api('/api/admin/app-control');
+    const c = j.control;
+    appControlImages.banner = (c.banner && c.banner.image) || '';
+    appControlImages.shutdown = (c.shutdown && c.shutdown.image) || '';
+    updateAppStateUI(c.state);
+    document.getElementById('bannerEnabled').checked = !!(c.banner && c.banner.enabled);
+    document.getElementById('bannerTitle').value = (c.banner && c.banner.title) || '';
+    document.getElementById('bannerMessage').value = (c.banner && c.banner.message) || '';
+    document.getElementById('bannerBtnText').value = (c.banner && c.banner.buttonText) || '';
+    document.getElementById('bannerBtnUrl').value = (c.banner && c.banner.buttonUrl) || '';
+    document.getElementById('shutdownTitle').value = (c.shutdown && c.shutdown.title) || '';
+    document.getElementById('shutdownMessage').value = (c.shutdown && c.shutdown.message) || '';
+    document.getElementById('shutdownBtnText').value = (c.shutdown && c.shutdown.buttonText) || '';
+    document.getElementById('shutdownBtnUrl').value = (c.shutdown && c.shutdown.buttonUrl) || '';
+    renderAppImage('bannerPreview', appControlImages.banner);
+    renderAppImage('shutdownPreview', appControlImages.shutdown);
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+function renderAppImage(id, dataUrl) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!dataUrl) { el.innerHTML = ''; return; }
+  el.innerHTML = `<img src="${dataUrl}" class="max-h-40 rounded-lg border border-slate-700">`;
+}
+
+function handleBannerImage(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 4 * 1024 * 1024) { alert('Ảnh quá lớn (max 4MB)'); e.target.value = ''; return; }
+  const r = new FileReader();
+  r.onload = ev => { appControlImages.banner = ev.target.result; renderAppImage('bannerPreview', ev.target.result); };
+  r.readAsDataURL(f);
+}
+function handleShutdownImage(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 4 * 1024 * 1024) { alert('Ảnh quá lớn (max 4MB)'); e.target.value = ''; return; }
+  const r = new FileReader();
+  r.onload = ev => { appControlImages.shutdown = ev.target.result; renderAppImage('shutdownPreview', ev.target.result); };
+  r.readAsDataURL(f);
+}
+function clearBannerImage() {
+  appControlImages.banner = '';
+  document.getElementById('bannerImage').value = '';
+  renderAppImage('bannerPreview', '');
+}
+function clearShutdownImage() {
+  appControlImages.shutdown = '';
+  document.getElementById('shutdownImage').value = '';
+  renderAppImage('shutdownPreview', '');
+}
+
+async function setAppState(state) {
+  const msg = state === 'off'
+    ? 'TẮT ứng dụng? Toàn bộ user sẽ không dùng được app cho đến khi bật lại.'
+    : 'BẬT ứng dụng? User sẽ dùng được app trở lại.';
+  if (!confirm(msg)) return;
+  try {
+    await api('/api/admin/app-control', { method: 'PUT', body: JSON.stringify({ state }) });
+    updateAppStateUI(state);
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+async function saveAppControl() {
+  try {
+    const body = {
+      banner: {
+        enabled: document.getElementById('bannerEnabled').checked,
+        title: document.getElementById('bannerTitle').value.trim(),
+        message: document.getElementById('bannerMessage').value.trim(),
+        image: appControlImages.banner,
+        buttonText: document.getElementById('bannerBtnText').value.trim(),
+        buttonUrl: document.getElementById('bannerBtnUrl').value.trim(),
+      },
+      shutdown: {
+        title: document.getElementById('shutdownTitle').value.trim(),
+        message: document.getElementById('shutdownMessage').value.trim(),
+        image: appControlImages.shutdown,
+        buttonText: document.getElementById('shutdownBtnText').value.trim(),
+        buttonUrl: document.getElementById('shutdownBtnUrl').value.trim(),
+      },
+    };
+    await api('/api/admin/app-control', { method: 'PUT', body: JSON.stringify(body) });
+    alert('Đã lưu cấu hình');
+  } catch (e) { alert('Lỗi: ' + e.message); }
+}
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = document.getElementById('loginErr');
+  err.classList.add('hidden');
+  const btn = e.target.querySelector('button');
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Đang đăng nhập...';
+  try {
+    const r = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('loginUser').value.trim(),
+        password: document.getElementById('loginPass').value,
+      })
+    });
+    const j = await r.json();
+    if (!r.ok || !j.success) throw new Error(j.error || 'Đăng nhập thất bại');
+    localStorage.setItem('admin_token', j.token);
+    token = j.token;
+    showApp();
+    loadDashboard();
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.classList.remove('hidden');
+    btn.disabled = false; btn.textContent = orig;
+  }
+});
+
+if (token) {
+  showApp();
+  loadDashboard();
+} else {
+  showLoginScreen();
+}
+</script>
+</body>
+</html>
