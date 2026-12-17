@@ -89,10 +89,13 @@ if(!config){
   config={
     siteName:'API Middleware Admin',
     admin:{username:'admin',passwordHash:bcrypt.hashSync('admin123',10)},
-    coinPerRequest:1,coinValueVND:1000,defaultCoins:100,proxyTimeout:30000,
+    coinPerRequest:1,coinValueVND:1000,defaultCoins:0,proxyTimeout:30000,
     banks:[],pollInterval:10,paymentExpiryMin:15,
     security:{adminIpWhitelist:[]},
   };
+}
+if(config.defaultCoins===undefined||config.defaultCoins===100||config.defaultCoins===9){
+  config.defaultCoins=0;
 }
 if(config.banks===undefined)config.banks=[];
 if(config.pollInterval===undefined)config.pollInterval=10;
@@ -341,7 +344,7 @@ app.post('/api/auth/register',(req,res)=>{
   user={
     id:crypto.randomBytes(8).toString('hex'),
     device_id,username:username||`user_${device_id.slice(0,6)}`,
-    premium:false,premiumExpiry:null,coins:config.defaultCoins||100,note:'',
+    premium:false,premiumExpiry:null,coins:config.defaultCoins||0,note:'',
     createdAt:Date.now(),lastLogin:Date.now(),totalRequests:0,totalSpent:0,
     tokenVersion:0,revoked:false,
   };
@@ -680,6 +683,7 @@ app.get('/api/debug/status',adminAuth,(req,res)=>{
     ok:true,apisLoaded:apis.length,banksLoaded:config.banks.length,usersLoaded:users.length,
     paymentsLoaded:payments.length,cardsLoaded:cards.length,
     nappayEnabled:config.nappay.enabled,appControl:config.appControl?config.appControl.state:'unknown',
+    defaultCoins:config.defaultCoins,
     apisTxtExists:fs.existsSync(path.join(__dirname,'api.txt')),
     adminHtmlExists:fs.existsSync(path.join(PUBLIC_DIR,'admin.html')),
     indexHtmlExists:fs.existsSync(path.join(PUBLIC_DIR,'index.html')),
@@ -707,7 +711,7 @@ app.post('/api/admin/users',adminAuth,(req,res)=>{
   const user={
     id:crypto.randomBytes(8).toString('hex'),
     device_id,username:username||`user_${device_id.slice(0,6)}`,
-    premium:false,premiumExpiry:null,coins:typeof coins==='number'?coins:(config.defaultCoins||100),
+    premium:false,premiumExpiry:null,coins:typeof coins==='number'?coins:(config.defaultCoins||0),
     note:'',createdAt:Date.now(),lastLogin:null,totalRequests:0,totalSpent:0,
     tokenVersion:0,revoked:false,
   };
@@ -1041,7 +1045,7 @@ app.get('/api/admin/settings',adminAuth,(req,res)=>{
     success:true,
     settings:{
       coinPerRequest:config.coinPerRequest||0,coinValueVND:config.coinValueVND||1000,
-      defaultCoins:config.defaultCoins||100,
+      defaultCoins:config.defaultCoins||0,
       pollInterval:config.pollInterval||10,
       paymentExpiryMin:config.paymentExpiryMin||15,
       adminIpWhitelist:config.security.adminIpWhitelist||[],
