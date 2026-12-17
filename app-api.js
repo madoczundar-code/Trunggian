@@ -121,7 +121,7 @@ function setupAppApi(app, ctx) {
         username: username || `user_${device_id.slice(0, 6)}`,
         premium: false,
         premiumExpiry: null,
-        coins: config.defaultCoins || 100,
+        coins: config.defaultCoins || 0,
         note: '',
         createdAt: Date.now(),
         lastLogin: Date.now(),
