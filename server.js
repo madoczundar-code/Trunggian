@@ -9,7 +9,7 @@ const security=require('./security');
 const setupAppApi=require('./app-api');
 const setupAppControl=require('./app-control');
 
-const DATA_DIR=path.join(__dirname,'data');
+const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
 if(!fs.existsSync(DATA_DIR))fs.mkdirSync(DATA_DIR,{recursive:true});
 const PUBLIC_DIR=path.join(__dirname,'public');
 if(!fs.existsSync(PUBLIC_DIR))fs.mkdirSync(PUBLIC_DIR,{recursive:true});
@@ -18,6 +18,13 @@ const SECRETS=security.loadOrCreateSecrets(DATA_DIR);
 const JWT_SECRET=process.env.JWT_SECRET||SECRETS.jwtSecret;
 const ADMIN_SECRET=process.env.ADMIN_SECRET||SECRETS.adminSecret;
 const ENC_KEY=process.env.ENCRYPTION_KEY||SECRETS.encryptionKey;
+
+const SERVER_VERSION='2026.12.18.1';
+const ROUTES_VERSION='v2';
+const SERVER_COMMIT=process.env.RENDER_GIT_COMMIT||process.env.GIT_COMMIT||'unknown';
+const SERVER_BRANCH=process.env.RENDER_GIT_BRANCH||process.env.GIT_BRANCH||'unknown';
+const SERVER_SERVICE=process.env.RENDER_SERVICE_NAME||process.env.SERVICE_NAME||'middleware';
+const SERVER_ENV=process.env.NODE_ENV||'production';
 
 function enc(v){return security.encryptValue(v,ENC_KEY)}
 function dec(v){return security.decryptValue(v,ENC_KEY)}
@@ -36,7 +43,7 @@ app.use((req,res,next)=>{
     res.setHeader('Access-Control-Allow-Origin','*');
   }
   res.setHeader('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Token, X-Device-Id');
+  res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Token, X-Device-Id, X-Device');
   if(req.method==='OPTIONS')return res.sendStatus(200);
   next();
 });
@@ -113,8 +120,6 @@ if(!config){
   }
   config.defaultCoins=finalCoins;
 }
-console.log(`[BOOT] defaultCoins=${config.defaultCoins} (envOverride=${!!process.env.DEFAULT_COINS})`);
-
 if(config.banks===undefined)config.banks=[];
 if(config.pollInterval===undefined)config.pollInterval=10;
 if(config.paymentExpiryMin===undefined)config.paymentExpiryMin=15;
@@ -153,8 +158,10 @@ let payments=loadJSON(FILES.payments,[]);
 let sepayLogs=loadJSON(FILES.sepayLogs,[]);
 let cards=loadJSON(FILES.cards,[]);
 
+console.log(`[BOOT] version=${SERVER_VERSION} commit=${SERVER_COMMIT} branch=${SERVER_BRANCH} env=${SERVER_ENV}`);
+console.log(`[BOOT] defaultCoins=${config.defaultCoins} (envOverride=${!!process.env.DEFAULT_COINS})`);
 console.log(`[PERSISTENCE] dataDir=${DATA_DIR} users=${users.length} payments=${payments.length} cards=${cards.length}`);
-if(users.length===0&&process.env.NODE_ENV==='production'){
+if(users.length===0&&SERVER_ENV==='production'){
   console.log('[PERSISTENCE] ⚠️  No users loaded. If you had data before restart → Persistent Disk NOT mounted!');
   console.log('[PERSISTENCE] Fix: Render Dashboard → Settings → Persistent Disks → Add Disk → mount /opt/render/project/src/data ($1/mo)');
 }
@@ -366,12 +373,20 @@ function nappayCreditUser(user,card,amountReceived){
 
 app.get('/api/debug/version',(req,res)=>{
   res.json({
-    version:'3.0.0',
+    success:true,
+    service:SERVER_SERVICE,
+    environment:SERVER_ENV,
+    version:SERVER_VERSION,
+    routes_version:ROUTES_VERSION,
+    commit:SERVER_COMMIT,
+    branch:SERVER_BRANCH,
+    server_time:new Date().toISOString(),
     defaultCoins:config.defaultCoins,
     envDefaultCoins:process.env.DEFAULT_COINS||null,
     hasPackageList:true,
     hasPackageBuy:true,
     hasCheck:true,
+    hasDebugRoutes:true,
     packagesCount:(config.packages||[]).length,
     banksCount:config.banks.length,
     usersCount:users.length,
@@ -385,10 +400,10 @@ app.get('/api/debug/version',(req,res)=>{
 
 app.post('/api/auth/register',(req,res)=>{
   const {device_id,username}=req.body||{};
-  if(!device_id)return res.status(400).json({success:false,error:'device_id required'});
+  if(!device_id)return res.status(400).json({success:false,error:'DEVICE_ID_REQUIRED',message:'Thiếu device_id'});
   let user=findUserByDevice(device_id);
   if(user){
-    if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED'});
+    if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
     const token=jwt.sign({device_id,uid:user.id,tv:user.tokenVersion||0},JWT_SECRET,{expiresIn:'30d',algorithm:'HS256'});
     return res.json({success:true,token,device_id,user:publicUser(user),created:false});
   }
@@ -407,10 +422,10 @@ app.post('/api/auth/register',(req,res)=>{
 
 app.post('/api/auth/login',(req,res)=>{
   const {device_id}=req.body||{};
-  if(!device_id)return res.status(400).json({success:false,error:'device_id required'});
+  if(!device_id)return res.status(400).json({success:false,error:'DEVICE_ID_REQUIRED',message:'Thiếu device_id'});
   const user=findUserByDevice(device_id);
-  if(!user)return res.status(404).json({success:false,error:'Account not found'});
-  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED'});
+  if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Tài khoản không tồn tại'});
+  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
   user.lastLogin=Date.now();
   saveJSON(FILES.users,users);
   const token=jwt.sign({device_id,uid:user.id,tv:user.tokenVersion||0},JWT_SECRET,{expiresIn:'30d',algorithm:'HS256'});
@@ -434,14 +449,9 @@ app.get('/api/payment/rate',(req,res)=>{res.json({success:true,vndPerCoin:config
 
 app.get('/api/payment/banks',(req,res)=>{
   const list=config.banks.filter(b=>b.enabled).map(b=>({
-    id:b.id,
-    bankId:b.bankId,
-    name:b.bankId,
-    bank_name:b.bankId,
-    accountName:b.accountName,
-    account_name:b.accountName,
-    accountNo:b.accountNo,
-    account_number:b.accountNo,
+    id:b.id,bankId:b.bankId,name:b.bankId,bank_name:b.bankId,
+    accountName:b.accountName,account_name:b.accountName,
+    accountNo:b.accountNo,account_number:b.accountNo,
   }));
   res.json({success:true,banks:list});
 });
@@ -457,9 +467,10 @@ app.post('/api/payment/create',(req,res)=>{
   if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
   if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã hết hạn'});
 
-  const amt=parseInt(amount,10);
-  if(!amt||isNaN(amt)||amt<1000)return res.status(400).json({success:false,error:'INVALID_AMOUNT',message:'Số tiền không hợp lệ (tối thiểu 1000)'});
-  if(amt>100000000)return res.status(400).json({success:false,error:'INVALID_AMOUNT',message:'Số tiền không hợp lệ (tối đa 100.000.000)'});
+  const amtStr=String(amount).trim();
+  if(!/^\d+$/.test(amtStr))return res.status(400).json({success:false,error:'INVALID_AMOUNT',message:'Số tiền phải từ 1.000 đến 100.000.000 VND'});
+  const amt=parseInt(amtStr,10);
+  if(amt<1000||amt>100000000)return res.status(400).json({success:false,error:'INVALID_AMOUNT',message:'Số tiền phải từ 1.000 đến 100.000.000 VND'});
   const vndPerCoin=config.coinValueVND||1000;
   const coins=Math.floor(amt/vndPerCoin);
   if(coins<1)return res.status(400).json({success:false,error:'INVALID_AMOUNT',message:'Số tiền quá nhỏ'});
@@ -480,23 +491,9 @@ app.post('/api/payment/create',(req,res)=>{
   payments.push(payment);
   saveJSON(FILES.payments,payments);
   res.json({
-    success:true,
-    ref,
-    amount:amt,
-    coins_expected:coins,
-    status:'pending',
-    qr_url:payment.qr_url,
-    expires_at:payment.expiresAt,
-    expires_in_seconds:expiresMin*60,
-    bank:{
-      id:bank.id,
-      bank_id:bank.bankId,
-      bank_name:bank.bankId,
-      name:bank.bankId,
-      account_no:bank.accountNo,
-      account_number:bank.accountNo,
-      account_name:bank.accountName,
-    },
+    success:true,ref,amount:amt,coins_expected:coins,status:'pending',
+    qr_url:payment.qr_url,expires_at:payment.expiresAt,expires_in_seconds:expiresMin*60,
+    bank:{id:bank.id,bank_id:bank.bankId,bank_name:bank.bankId,name:bank.bankId,account_no:bank.accountNo,account_number:bank.accountNo,account_name:bank.accountName},
     payment:{ref,amount:amt,coins,qr_url:payment.qr_url,expiresAt:payment.expiresAt,status:'pending'},
     message:'Đã tạo đơn nạp',
   });
@@ -533,15 +530,11 @@ app.get('/api/payment/check/:ref',async(req,res)=>{
   }
   const user=findUserById(payment.user_id);
   res.json({
-    success:true,
-    ref:payment.ref,
-    status:payment.status,
+    success:true,ref:payment.ref,status:payment.status,
     credited_coins:payment.status==='completed'?payment.coins:0,
     coins_added:payment.status==='completed'?payment.coins:0,
-    coins_total_expected:payment.coins,
-    amount:payment.amount,
-    received_at:payment.completedAt,
-    balance_now:user?user.coins:0,
+    coins_total_expected:payment.coins,amount:payment.amount,
+    received_at:payment.completedAt,balance_now:user?user.coins:0,
     payment,
     message:payment.status==='completed'?'Đã cộng xu':payment.status==='expired'?'QR đã hết hạn':'Chưa nhận được thanh toán',
   });
@@ -617,23 +610,12 @@ app.post('/api/card/charging',async(req,res)=>{
   else{saveJSON(FILES.cards,cards)}
 
   res.json({
-    success:true,
-    request_id:requestId,
-    status:card.status,
-    nappay_status:card.nappay_status,
-    message:card.nappay_message,
-    telco:telcoCfg.name,
-    amount:card.amount,
-    amount_received:card.amount_received,
-    coins_added:card.coins_credited,
-    credited_coins:card.coins_credited,
+    success:true,request_id:requestId,status:card.status,
+    nappay_status:card.nappay_status,message:card.nappay_message,
+    telco:telcoCfg.name,amount:card.amount,amount_received:card.amount_received,
+    coins_added:card.coins_credited,credited_coins:card.coins_credited,
     balance_now:user.coins,
-    card:{
-      id:card.id,request_id:card.request_id,status:card.status,
-      nappay_status:card.nappay_status,message:card.nappay_message,
-      amount:card.amount,coins_credited:card.coins_credited,
-      amount_received:card.amount_received,
-    },
+    card:{id:card.id,request_id:card.request_id,status:card.status,nappay_status:card.nappay_status,message:card.nappay_message,amount:card.amount,coins_credited:card.coins_credited,amount_received:card.amount_received},
     user:publicUser(user),
   });
 });
@@ -664,23 +646,12 @@ app.get('/api/card/check/:request_id',async(req,res)=>{
   }
   const user=users.find(u=>u.id===card.user_id);
   res.json({
-    success:true,
-    request_id:card.request_id,
-    status:card.status,
-    nappay_status:card.nappay_status,
-    message:card.nappay_message,
-    telco:card.telco_name,
-    amount:card.amount,
-    amount_received:card.amount_received,
-    coins_added:card.coins_credited,
-    credited_coins:card.coins_credited,
+    success:true,request_id:card.request_id,status:card.status,
+    nappay_status:card.nappay_status,message:card.nappay_message,
+    telco:card.telco_name,amount:card.amount,amount_received:card.amount_received,
+    coins_added:card.coins_credited,credited_coins:card.coins_credited,
     balance_now:user?user.coins:0,
-    card:{
-      request_id:card.request_id,status:card.status,
-      nappay_status:card.nappay_status,message:card.nappay_message,
-      amount:card.amount,coins_credited:card.coins_credited,
-      amount_received:card.amount_received,
-    },
+    card:{request_id:card.request_id,status:card.status,nappay_status:card.nappay_status,message:card.nappay_message,amount:card.amount,coins_credited:card.coins_credited,amount_received:card.amount_received},
     user:user?publicUser(user):null,
   });
 });
@@ -710,13 +681,13 @@ app.post('/api/nappay/callback',(req,res)=>{
     const serial=String(body.serial||'');
     const cbSign=String(body.callback_sign||'').toLowerCase();
     const status=body.status!=null?Number(body.status):null;
-    if(!requestId)return res.json({success:false,error:'missing request_id'});
+    if(!requestId)return res.status(400).json({success:false,error:'INVALID_BODY',message:'missing request_id'});
     const expected=nappayCallbackSign(config.nappay.partnerKey,code,serial);
-    if(cbSign&&cbSign!==expected){return res.json({success:false,error:'bad sign'})}
+    if(cbSign&&cbSign!==expected){return res.status(400).json({success:false,error:'INVALID_SIGN',message:'bad sign'})}
     const card=cards.find(c=>c.request_id===requestId);
-    if(!card)return res.json({success:false,error:'card not found'});
-    if(card.status==='success'&&status===1)return res.json({success:true});
-    if(card.status==='error'&&(status===3||status===4))return res.json({success:true});
+    if(!card)return res.status(404).json({success:false,error:'CARD_NOT_FOUND',message:'card not found'});
+    if(card.status==='success'&&status===1)return res.json({success:true,duplicate:true});
+    if(card.status==='error'&&(status===3||status===4))return res.json({success:true,duplicate:true});
     card.nappay_status=status;
     card.nappay_message=body.message||card.nappay_message;
     card.trans_id=body.trans_id||card.trans_id;
@@ -726,7 +697,7 @@ app.post('/api/nappay/callback',(req,res)=>{
     saveJSON(FILES.cards,cards);
     if(user)saveJSON(FILES.users,users);
     res.json({success:true});
-  }catch(e){res.status(400).json({success:false})}
+  }catch(e){res.status(400).json({success:false,error:'INVALID_BODY',message:'error'})}
 });
 
 app.post('/api/sepay/webhook',async(req,res)=>{
@@ -734,7 +705,7 @@ app.post('/api/sepay/webhook',async(req,res)=>{
     const body=req.body||{};
     const txId=String(body.id||'');
     const key='webhook:'+txId;
-    if(txId&&seenTxIds.has(key))return res.json({success:true});
+    if(txId&&seenTxIds.has(key))return res.json({success:true,duplicate:true});
     if(txId)seenTxIds.add(key);
     const transferType=body.transferType||'in';
     if(transferType!=='in')return res.json({success:true});
@@ -745,7 +716,7 @@ app.post('/api/sepay/webhook',async(req,res)=>{
     saveJSON(FILES.sepayLogs,sepayLogs);
     if(amount>0)await processTx({amount,description:content,tx_id:txId},'webhook');
     res.json({success:true});
-  }catch(e){res.status(400).json({success:false})}
+  }catch(e){res.status(400).json({success:false,error:'INVALID_BODY',message:'error'})}
 });
 
 function adminAuth(req,res,next){
@@ -804,29 +775,90 @@ app.get('/api/admin/audit-log',adminAuth,(req,res)=>{
 });
 
 app.get('/api/debug/routes',adminAuth,(req,res)=>{
-  const routes=[];
+  const internalRoutes=[
+    {method:'GET',  path:'/api/app/check',                auth:true},
+    {method:'GET',  path:'/api/app/state',                auth:true},
+    {method:'GET',  path:'/api/app/package/list',         auth:true},
+    {method:'POST', path:'/api/app/package/buy',          auth:true},
+    {method:'POST', path:'/api/app/bank/create',          auth:true},
+    {method:'GET',  path:'/api/app/bank/check/:ref',      auth:true},
+    {method:'POST', path:'/api/app/card/submit',          auth:true},
+    {method:'GET',  path:'/api/app/card/check/:request_id', auth:true},
+    {method:'GET',  path:'/api/app/history',              auth:true},
+    {method:'POST', path:'/api/app/login',                auth:false},
+    {method:'GET',  path:'/api/app/control',              auth:false},
+    {method:'GET',  path:'/api/debug/version',            auth:false},
+    {method:'GET',  path:'/api/debug/routes',             auth:true},
+    {method:'GET',  path:'/api/debug/status',             auth:true},
+    {method:'GET',  path:'/api/payment/rate',             auth:false},
+    {method:'GET',  path:'/api/payment/banks',            auth:false},
+    {method:'POST', path:'/api/payment/create',           auth:true},
+    {method:'GET',  path:'/api/payment/check/:ref',       auth:false},
+    {method:'GET',  path:'/api/payment/history',          auth:true},
+    {method:'GET',  path:'/api/card/telcos',              auth:false},
+    {method:'POST', path:'/api/card/charging',            auth:true},
+    {method:'GET',  path:'/api/card/check/:request_id',   auth:false},
+    {method:'GET',  path:'/api/card/history',             auth:true},
+    {method:'POST', path:'/api/nappay/callback',          auth:false},
+    {method:'POST', path:'/api/sepay/webhook',            auth:false},
+    {method:'POST', path:'/api/admin/login',              auth:false},
+    {method:'GET',  path:'/api/admin/app-control',        auth:true},
+    {method:'PUT',  path:'/api/admin/app-control',        auth:true},
+    {method:'GET',  path:'/api/admin/packages',           auth:true},
+    {method:'PUT',  path:'/api/admin/packages',           auth:true},
+    {method:'ANY',  path:'/{api_path}',                   auth:true},
+  ];
+  const expressRoutes=[];
   try{
     app._router.stack.forEach(m=>{
       if(m.route){
-        const methods=Object.keys(m.route.methods).join(',').toUpperCase();
-        routes.push(`${methods} ${m.route.path}`);
+        const methods=Object.keys(m.route.methods).map(x=>x.toUpperCase()).join(',');
+        expressRoutes.push(`${methods} ${m.route.path}`);
       }
     });
   }catch(e){}
-  res.json({success:true,count:routes.length,routes});
+  res.json({
+    success:true,
+    routes_version:ROUTES_VERSION,
+    routes:internalRoutes,
+    express_routes_count:expressRoutes.length,
+    express_routes:expressRoutes,
+  });
 });
 
 app.get('/api/debug/status',adminAuth,(req,res)=>{
   res.json({
-    ok:true,apisLoaded:apis.length,banksLoaded:config.banks.length,usersLoaded:users.length,
-    paymentsLoaded:payments.length,cardsLoaded:cards.length,packagesLoaded:config.packages.length,
-    nappayEnabled:config.nappay.enabled,appControl:config.appControl?config.appControl.state:'unknown',
+    success:true,
+    version:SERVER_VERSION,
+    commit:SERVER_COMMIT,
+    database:{
+      connected:true,
+      data_dir:DATA_DIR,
+      files_exist:{
+        config:fs.existsSync(FILES.config),
+        users:fs.existsSync(FILES.users),
+        payments:fs.existsSync(FILES.payments),
+        cards:fs.existsSync(FILES.cards),
+      },
+    },
+    persistent_storage:{
+      enabled:!!process.env.DATA_DIR||DATA_DIR!==path.join(__dirname,'data'),
+      data_dir:DATA_DIR,
+    },
+    route_version:ROUTES_VERSION,
+    control:{state:config.appControl?config.appControl.state:'unknown'},
+    packages_count:(config.packages||[]).length,
+    users_count:users.length,
+    payments_count:payments.length,
+    cards_count:cards.length,
+    banks_count:config.banks.length,
+    apis_count:apis.length,
+    nappay_enabled:config.nappay.enabled,
     defaultCoins:config.defaultCoins,
-    dataDir:DATA_DIR,
     apisTxtExists:fs.existsSync(path.join(__dirname,'api.txt')),
     adminHtmlExists:fs.existsSync(path.join(PUBLIC_DIR,'admin.html')),
     indexHtmlExists:fs.existsSync(path.join(PUBLIC_DIR,'index.html')),
-    time:new Date().toISOString(),
+    server_time:new Date().toISOString(),
   });
 });
 
@@ -1289,8 +1321,8 @@ app.use(async(req,res,next)=>{
   }
   if(!matchedApi)return next();
 
-  const token=req.query.token||req.headers['x-token']||req.headers['x-auth-token']||(req.body&&req.body.token);
-  const deviceId=req.query.device_id||req.headers['x-device-id']||req.headers['x-device']||(req.body&&req.body.device_id);
+  const token=(req.headers.authorization||'').replace(/^Bearer\s+/i,'')||req.query.token||req.headers['x-token']||(req.body&&req.body.token);
+  const deviceId=req.headers['x-device-id']||req.headers['x-device']||req.query.device_id||(req.body&&req.body.device_id);
 
   if(!token||!deviceId)return res.status(200).json(buildDecoy());
 
@@ -1389,7 +1421,6 @@ app.listen(PORT,()=>{
   console.log(`   Landing: http://localhost:${PORT}/`);
   console.log(`   Admin:   http://localhost:${PORT}/phunghuyxzundar`);
   console.log(`   Version: http://localhost:${PORT}/api/debug/version`);
-  console.log(`   Routes:  http://localhost:${PORT}/api/debug/routes (admin auth)`);
   console.log(`   Env:     NODE_ENV=${process.env.NODE_ENV||'development'}\n`);
   setTimeout(()=>startSepayPolling(),2000);
 });
