@@ -13,6 +13,16 @@ function setupAppApi(app, ctx) {
     return new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + 'đ';
   }
 
+  function formatDate(ts) {
+    const d = new Date(ts);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const HH = String(d.getHours()).padStart(2, '0');
+    const MM = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm}/${yyyy} ${HH}:${MM}`;
+  }
+
   function signUserToken(user) {
     return jwt.sign(
       { device_id: user.device_id, uid: user.id, tv: user.tokenVersion || 0 },
@@ -121,7 +131,7 @@ function setupAppApi(app, ctx) {
         username: username || `user_${device_id.slice(0, 6)}`,
         premium: false,
         premiumExpiry: null,
-        coins: config.defaultCoins || 0,
+        coins: config.defaultCoins,
         note: '',
         createdAt: Date.now(),
         lastLogin: Date.now(),
@@ -158,6 +168,116 @@ function setupAppApi(app, ctx) {
     const a = authApp(req);
     if (a.error) return res.status(401).json({ success: false, error: a.error });
     res.json({ success: true, state: buildState(a.user) });
+  });
+
+  app.get('/api/app/check', (req, res) => {
+    const a = authApp(req);
+    if (a.error) return res.status(401).json({ success: false, error: a.error });
+    const user = a.user;
+    const premium = isPremiumActive(user);
+    const coinPerReq = config.coinPerRequest || 0;
+    const canUseApi = premium && (coinPerReq === 0 || (user.coins || 0) >= coinPerReq) && !user.revoked;
+
+    let blockedReason = null;
+    if (user.revoked) blockedReason = 'ACCOUNT_REVOKED';
+    else if (!premium) blockedReason = 'PREMIUM_REQUIRED';
+    else if (coinPerReq > 0 && (user.coins || 0) < coinPerReq) blockedReason = 'INSUFFICIENT_COINS';
+
+    res.json({
+      success: true,
+      can_use_api: canUseApi,
+      blocked_reason: blockedReason,
+      premium: {
+        active: premium,
+        type: premium ? (user.premiumExpiry ? 'timed' : 'lifetime') : null,
+        expires_at: user.premiumExpiry || null,
+        expires_in_seconds: user.premiumExpiry ? Math.max(0, Math.floor((user.premiumExpiry - Date.now()) / 1000)) : null,
+      },
+      coins: {
+        balance: user.coins || 0,
+        coin_per_request: coinPerReq,
+        max_requests: coinPerReq > 0 ? Math.floor((user.coins || 0) / coinPerReq) : null,
+      },
+    });
+  });
+
+  app.get('/api/app/package/list', (req, res) => {
+    const pkgs = (config.packages || []).filter(p => p.enabled).map(p => ({
+      id: p.id,
+      name: p.name,
+      duration_days: p.duration_days,
+      price_coins: p.price_coins,
+      badge: p.badge || null,
+    }));
+    res.json({ success: true, packages: pkgs });
+  });
+
+  app.post('/api/app/package/buy', (req, res) => {
+    console.log(`[pkg-buy] req ip=${req.ip} pkg=${req.body?.package_id || '?'}`);
+    const a = authApp(req);
+    if (a.error) {
+      console.log(`[pkg-buy] auth fail: ${a.error}`);
+      return res.status(401).json({ success: false, error: a.error });
+    }
+    const user = a.user;
+    const { package_id } = req.body || {};
+    if (!package_id) {
+      return res.status(400).json({ ok: false, success: false, error: 'PACKAGE_ID_REQUIRED' });
+    }
+    const pkg = (config.packages || []).find(p => p.id === package_id);
+    if (!pkg) {
+      return res.status(404).json({ ok: false, success: false, error: 'PACKAGE_NOT_FOUND' });
+    }
+    if (!pkg.enabled) {
+      return res.status(400).json({ ok: false, success: false, error: 'PACKAGE_DISABLED' });
+    }
+
+    const price = pkg.price_coins || 0;
+    if ((user.coins || 0) < price) {
+      console.log(`[pkg-buy] INSUFFICIENT_COINS uid=${user.id} balance=${user.coins || 0} need=${price}`);
+      return res.status(402).json({
+        ok: false,
+        success: false,
+        error: 'INSUFFICIENT_COINS',
+        message: 'Không đủ xu để mua gói',
+        coins_need: price,
+        coins_balance: user.coins || 0,
+      });
+    }
+
+    user.coins = (user.coins || 0) - price;
+
+    const now = Date.now();
+    const durationMs = (parseInt(pkg.duration_days, 10) || 1) * 24 * 60 * 60 * 1000;
+    const currentExpiry = (typeof user.premiumExpiry === 'number' && user.premiumExpiry > 0) ? user.premiumExpiry : 0;
+    const base = Math.max(now, currentExpiry);
+    user.premium = true;
+    user.premiumExpiry = base + durationMs;
+
+    saveJSON(FILES.users, users);
+
+    console.log(`[pkg-buy] OK uid=${user.id} pkg=${pkg.id} spent=${price} remaining=${user.coins}`);
+
+    res.json({
+      ok: true,
+      success: true,
+      package: {
+        id: pkg.id,
+        name: pkg.name,
+        duration_days: pkg.duration_days,
+        price_coins: pkg.price_coins,
+        badge: pkg.badge || null,
+      },
+      premium: {
+        active: true,
+        type: 'timed',
+        expires_at: user.premiumExpiry,
+        expires_in_seconds: Math.floor((user.premiumExpiry - now) / 1000),
+      },
+      coins: { balance: user.coins, spent: price },
+      state: buildState(user),
+      message: `Bạn đã mua ${pkg.name} thành công! Hạn sử dụng mới: ${formatDate(user.premiumExpiry)}.`,
+    });
   });
 
   app.post('/api/app/bank/create', (req, res) => {
@@ -535,7 +655,7 @@ function setupAppApi(app, ctx) {
 
   setTimeout(() => startCardPolling(), 3000);
 
-  console.log('[AppAPI] Mounted: /api/app/login, /api/app/state, /api/app/history, /api/app/bank/*, /api/app/card/*');
+  console.log('[AppAPI] Mounted: /api/app/login, /api/app/state, /api/app/check, /api/app/package/*, /api/app/bank/*, /api/app/card/*, /api/app/history');
 }
 
 module.exports = setupAppApi;
