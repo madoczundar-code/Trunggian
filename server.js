@@ -84,6 +84,12 @@ const DEFAULT_TELCOS=[
   {code:'SCOIN',name:'Scoin',values:[50000,100000,200000,500000,1000000],enabled:true},
 ];
 
+const DEFAULT_PACKAGES=[
+  {id:'pkg_1d',name:'Gói 1 ngày',duration_days:1,price_coins:35,badge:'VIP1',enabled:true},
+  {id:'pkg_7d',name:'Gói 7 ngày',duration_days:7,price_coins:85,badge:'VIP3',enabled:true},
+  {id:'pkg_30d',name:'Gói 30 ngày',duration_days:30,price_coins:250,badge:'VIP5',enabled:true},
+];
+
 let config=loadConfigDecrypted();
 if(!config){
   config={
@@ -94,15 +100,29 @@ if(!config){
     security:{adminIpWhitelist:[]},
   };
 }
-if(config.defaultCoins===undefined||config.defaultCoins===100||config.defaultCoins===9){
-  config.defaultCoins=0;
+{
+  const envCoins=process.env.DEFAULT_COINS;
+  let finalCoins=0;
+  if(envCoins!==undefined&&envCoins!==''){
+    const parsed=parseInt(envCoins,10);
+    if(!isNaN(parsed)&&parsed>=0)finalCoins=parsed;
+  }
+  if(config.defaultCoins!==finalCoins){
+    console.log(`[MIGRATE] defaultCoins: ${JSON.stringify(config.defaultCoins)} → ${finalCoins}`);
+  }
+  config.defaultCoins=finalCoins;
 }
+console.log(`[BOOT] defaultCoins=${config.defaultCoins} (HARD-CODED, envOverride=${!!process.env.DEFAULT_COINS})`);
+
 if(config.banks===undefined)config.banks=[];
 if(config.pollInterval===undefined)config.pollInterval=10;
 if(config.paymentExpiryMin===undefined)config.paymentExpiryMin=15;
 if(!config.security)config.security={adminIpWhitelist:[]};
 if(!config.nappay){config.nappay={partnerId:'',partnerKey:'',enabled:false,feePercent:20,telcos:DEFAULT_TELCOS}}
 if(!config.nappay.telcos||!config.nappay.telcos.length){config.nappay.telcos=DEFAULT_TELCOS}
+if(!config.packages||!Array.isArray(config.packages)||!config.packages.length){
+  config.packages=DEFAULT_PACKAGES;
+}
 if(config.sepay&&config.sepay.token&&config.banks.length===0){
   config.banks.push({
     id:crypto.randomBytes(6).toString('hex'),
@@ -113,6 +133,8 @@ if(config.sepay&&config.sepay.token&&config.banks.length===0){
   delete config.sepay;
 }
 saveConfig();
+
+global.__startedAt=Date.now();
 
 const SEC=security.setupSecurity(app,{dataDir:DATA_DIR,getConfig:()=>config});
 
@@ -152,7 +174,7 @@ function parseApiTxt(){
 }
 if(apis.length===0){apis=parseApiTxt();if(apis.length>0)saveJSON(FILES.apis,apis)}
 
-console.log(`[BOOT] apis=${apis.length} banks=${config.banks.length} users=${users.length} cards=${cards.length}`);
+console.log(`[BOOT] apis=${apis.length} banks=${config.banks.length} users=${users.length} cards=${cards.length} packages=${config.packages.length}`);
 
 function findUserByDevice(d){return users.find(u=>u.device_id===d)}
 function findUserById(id){return users.find(u=>u.id===id)}
@@ -332,6 +354,22 @@ function nappayCreditUser(user,card,amountReceived){
   return coins;
 }
 
+app.get('/api/debug/version',(req,res)=>{
+  res.json({
+    version:'2.1.0',
+    defaultCoins:config.defaultCoins,
+    envDefaultCoins:process.env.DEFAULT_COINS||null,
+    hasPackageEndpoint:true,
+    hasCheckEndpoint:true,
+    packagesCount:(config.packages||[]).length,
+    banksCount:config.banks.length,
+    nappayEnabled:config.nappay.enabled,
+    startedAt:global.__startedAt||null,
+    uptimeSeconds:global.__startedAt?Math.floor((Date.now()-global.__startedAt)/1000):null,
+    time:Date.now(),
+  });
+});
+
 app.post('/api/auth/register',(req,res)=>{
   const {device_id,username}=req.body||{};
   if(!device_id)return res.status(400).json({error:'device_id required'});
@@ -344,7 +382,7 @@ app.post('/api/auth/register',(req,res)=>{
   user={
     id:crypto.randomBytes(8).toString('hex'),
     device_id,username:username||`user_${device_id.slice(0,6)}`,
-    premium:false,premiumExpiry:null,coins:config.defaultCoins||0,note:'',
+    premium:false,premiumExpiry:null,coins:config.defaultCoins,note:'',
     createdAt:Date.now(),lastLogin:Date.now(),totalRequests:0,totalSpent:0,
     tokenVersion:0,revoked:false,
   };
@@ -711,7 +749,7 @@ app.post('/api/admin/users',adminAuth,(req,res)=>{
   const user={
     id:crypto.randomBytes(8).toString('hex'),
     device_id,username:username||`user_${device_id.slice(0,6)}`,
-    premium:false,premiumExpiry:null,coins:typeof coins==='number'?coins:(config.defaultCoins||0),
+    premium:false,premiumExpiry:null,coins:typeof coins==='number'?coins:config.defaultCoins,
     note:'',createdAt:Date.now(),lastLogin:null,totalRequests:0,totalSpent:0,
     tokenVersion:0,revoked:false,
   };
@@ -1038,6 +1076,26 @@ app.post('/api/admin/cards/:id/cancel',adminAuth,(req,res)=>{
   res.json({success:true});
 });
 
+app.get('/api/admin/packages',adminAuth,(req,res)=>{
+  res.json({success:true,packages:config.packages||[]});
+});
+
+app.put('/api/admin/packages',adminAuth,(req,res)=>{
+  const {packages}=req.body||{};
+  if(!Array.isArray(packages))return res.status(400).json({error:'Invalid packages'});
+  config.packages=packages.map(p=>({
+    id:String(p.id||'').trim(),
+    name:String(p.name||'').trim(),
+    duration_days:parseInt(p.duration_days,10)||1,
+    price_coins:parseInt(p.price_coins,10)||0,
+    badge:p.badge?String(p.badge).trim():null,
+    enabled:!!p.enabled,
+  })).filter(p=>p.id&&p.name&&p.duration_days>0&&p.price_coins>=0);
+  saveConfig();
+  SEC.auditLog('PACKAGES_UPDATED',req,{});
+  res.json({success:true,packages:config.packages});
+});
+
 app.get('/api/admin/sepay/logs',adminAuth,(req,res)=>{res.json({success:true,logs:sepayLogs.slice(-200).reverse()})});
 
 app.get('/api/admin/settings',adminAuth,(req,res)=>{
@@ -1045,7 +1103,7 @@ app.get('/api/admin/settings',adminAuth,(req,res)=>{
     success:true,
     settings:{
       coinPerRequest:config.coinPerRequest||0,coinValueVND:config.coinValueVND||1000,
-      defaultCoins:config.defaultCoins||0,
+      defaultCoins:config.defaultCoins,
       pollInterval:config.pollInterval||10,
       paymentExpiryMin:config.paymentExpiryMin||15,
       adminIpWhitelist:config.security.adminIpWhitelist||[],
@@ -1057,7 +1115,9 @@ app.put('/api/admin/settings',adminAuth,(req,res)=>{
   const b=req.body||{};
   if(b.coinPerRequest!==undefined)config.coinPerRequest=parseInt(b.coinPerRequest,10);
   if(b.coinValueVND!==undefined)config.coinValueVND=parseInt(b.coinValueVND,10);
-  if(b.defaultCoins!==undefined)config.defaultCoins=parseInt(b.defaultCoins,10);
+  if(b.defaultCoins!==undefined){
+    console.warn('[ADMIN] Ignored change to defaultCoins — hard-coded. Set env DEFAULT_COINS to override.');
+  }
   if(b.pollInterval!==undefined)config.pollInterval=parseInt(b.pollInterval,10);
   if(b.paymentExpiryMin!==undefined)config.paymentExpiryMin=parseInt(b.paymentExpiryMin,10);
   if(Array.isArray(b.adminIpWhitelist)){
@@ -1203,6 +1263,7 @@ app.listen(PORT,()=>{
   console.log(`\n\u2705 Server chay tai cong ${PORT}`);
   console.log(`   Landing: http://localhost:${PORT}/`);
   console.log(`   Admin:   http://localhost:${PORT}/phunghuyxzundar`);
+  console.log(`   Version: http://localhost:${PORT}/api/debug/version`);
   console.log(`   Env:     NODE_ENV=${process.env.NODE_ENV||'development'}\n`);
   setTimeout(()=>startSepayPolling(),2000);
 });
