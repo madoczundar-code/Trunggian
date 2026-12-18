@@ -198,6 +198,8 @@ function setupAppApi(app, ctx) {
         features: st.flat.features,
         stats: st.flat.stats,
         server: st.flat.server,
+        balance: st.flat.coins.balance,
+        can_use_api: st.flat.features.can_use_api,
         state: st.nested,
         token_info: {
           issued_at: Date.now(),
@@ -224,6 +226,8 @@ function setupAppApi(app, ctx) {
         features: st.flat.features,
         stats: st.flat.stats,
         server: st.flat.server,
+        balance: st.flat.coins.balance,
+        can_use_api: st.flat.features.can_use_api,
         state: st.nested,
       });
     } catch (e) {
@@ -347,6 +351,8 @@ function setupAppApi(app, ctx) {
         premium: st.flat.premium,
         user: st.flat.user,
         features: st.flat.features,
+        balance: user.coins,
+        can_use_api: st.flat.features.can_use_api,
         state: st.nested,
       });
     } catch (e) {
@@ -363,15 +369,16 @@ function setupAppApi(app, ctx) {
       const user = a.user;
       const { amount, bank_id } = req.body || {};
 
-      const amt = parseInt(amount, 10);
-      if (!amount && amount !== 0) {
+      if (amount === null || amount === undefined || amount === '') {
         return res.status(400).json({ success: false, error: 'INVALID_AMOUNT', message: 'Thiếu số tiền' });
       }
-      if (isNaN(amt) || amt < 1000) {
-        return res.status(400).json({ success: false, error: 'INVALID_AMOUNT', message: 'Số tiền tối thiểu 1.000đ' });
+      const amtStr = String(amount).trim();
+      if (!/^\d+$/.test(amtStr)) {
+        return res.status(400).json({ success: false, error: 'INVALID_AMOUNT', message: 'Số tiền phải từ 1.000 đến 100.000.000 VND' });
       }
-      if (amt > 100000000) {
-        return res.status(400).json({ success: false, error: 'INVALID_AMOUNT', message: 'Số tiền tối đa 100.000.000đ' });
+      const amt = parseInt(amtStr, 10);
+      if (amt < 1000 || amt > 100000000) {
+        return res.status(400).json({ success: false, error: 'INVALID_AMOUNT', message: 'Số tiền phải từ 1.000 đến 100.000.000 VND' });
       }
 
       const coinValue = config.coinValueVND || 1000;
@@ -431,6 +438,7 @@ function setupAppApi(app, ctx) {
           interval_seconds: 4,
           max_attempts: Math.floor(expiresMin * 60 / 4),
         },
+        data: { ref, amount: amt, status: 'pending' },
         payment: {
           ref, amount: amt, coins,
           qr_url: payment.qr_url,
