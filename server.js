@@ -19,8 +19,8 @@ const JWT_SECRET=process.env.JWT_SECRET||SECRETS.jwtSecret;
 const ADMIN_SECRET=process.env.ADMIN_SECRET||SECRETS.adminSecret;
 const ENC_KEY=process.env.ENCRYPTION_KEY||SECRETS.encryptionKey;
 
-const SERVER_VERSION='2026.12.18.1';
-const ROUTES_VERSION='v2';
+const SERVER_VERSION='2026.12.18.2';
+const ROUTES_VERSION='v3';
 const SERVER_COMMIT=process.env.RENDER_GIT_COMMIT||process.env.GIT_COMMIT||'unknown';
 const SERVER_BRANCH=process.env.RENDER_GIT_BRANCH||process.env.GIT_BRANCH||'unknown';
 const SERVER_SERVICE=process.env.RENDER_SERVICE_NAME||process.env.SERVICE_NAME||'middleware';
@@ -395,6 +395,17 @@ app.get('/api/debug/version',(req,res)=>{
     startedAt:global.__startedAt,
     uptimeSeconds:global.__startedAt?Math.floor((Date.now()-global.__startedAt)/1000):null,
     time:Date.now(),
+  });
+});
+
+app.get('/api/health',(req,res)=>{
+  res.json({
+    success:true,
+    service:SERVER_SERVICE,
+    version:SERVER_VERSION,
+    routes_version:ROUTES_VERSION,
+    commit:SERVER_COMMIT,
+    server_time:new Date().toISOString(),
   });
 });
 
@@ -1295,6 +1306,7 @@ app.use(async(req,res,next)=>{
     req.path.startsWith('/api/nappay')||
     req.path.startsWith('/api/app')||
     req.path.startsWith('/api/debug')||
+    req.path==='/api/health'||
     req.path==='/'||
     req.path==='/phunghuyxzundar'||
     req.path.endsWith('.html')||
