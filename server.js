@@ -1349,8 +1349,10 @@ app.use(async(req,res,next)=>{
 
   if(!isPremiumActive(user))return res.status(200).json(buildDecoy());
 
-  const coinCost=config.coinPerRequest||0;
-  if(coinCost>0&&(user.coins||0)<coinCost)return res.status(200).json(buildDecoy());
+  // Premium subscription grants access; never return a fake response only because
+  // the user's coin balance is zero. Legacy per-request charging is disabled for
+  // Premium users so the client and server keep the same access decision.
+  const coinCost=0;
 
   try{
     const targetUrl=matchedApi.originalUrl+extraPath;
