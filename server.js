@@ -19,7 +19,7 @@ const JWT_SECRET=process.env.JWT_SECRET||SECRETS.jwtSecret;
 const ADMIN_SECRET=process.env.ADMIN_SECRET||SECRETS.adminSecret;
 const ENC_KEY=process.env.ENCRYPTION_KEY||SECRETS.encryptionKey;
 
-const SERVER_VERSION='2026.12.18.2';
+const SERVER_VERSION='2026.12.18.3';
 const ROUTES_VERSION='v3';
 const SERVER_COMMIT=process.env.RENDER_GIT_COMMIT||process.env.GIT_COMMIT||'unknown';
 const SERVER_BRANCH=process.env.RENDER_GIT_BRANCH||process.env.GIT_BRANCH||'unknown';
@@ -28,6 +28,7 @@ const SERVER_ENV=process.env.NODE_ENV||'production';
 
 function enc(v){return security.encryptValue(v,ENC_KEY)}
 function dec(v){return security.decryptValue(v,ENC_KEY)}
+function isEncryptedToken(v){return typeof v==='string'&&v.startsWith('enc:')}
 
 const app=express();
 app.locals.adminPath='/phunghuyxzundar';
@@ -64,18 +65,42 @@ function saveJSON(f,d){fs.writeFileSync(f,JSON.stringify(d,null,2),{mode:0o600})
 function loadConfigDecrypted(){
   const cfg=loadJSON(FILES.config,null);
   if(!cfg)return null;
-  if(cfg.banks)cfg.banks.forEach(b=>{if(b.token)b.token=dec(b.token)});
-  if(cfg.nappay&&cfg.nappay.partnerKey)cfg.nappay.partnerKey=dec(cfg.nappay.partnerKey);
+  if(cfg.banks)cfg.banks.forEach(b=>{
+    if(!b.token)return;
+    if(isEncryptedToken(b.token)){
+      const d=dec(b.token);
+      if(isEncryptedToken(d)){
+        console.warn(`[SECURITY] Bank ${b.bankId||b.id} token decrypt FAILED — bank disabled. Re-enter token in admin panel.`);
+        b.token='';
+        b.tokenFailedDecrypt=true;
+      }else{
+        b.token=d;
+        delete b.tokenFailedDecrypt;
+      }
+    }
+  });
+  if(cfg.nappay&&cfg.nappay.partnerKey&&isEncryptedToken(cfg.nappay.partnerKey)){
+    const d=dec(cfg.nappay.partnerKey);
+    if(isEncryptedToken(d)){
+      console.warn('[SECURITY] Nappay partnerKey decrypt FAILED — disabled.');
+      cfg.nappay.partnerKey='';
+      cfg.nappay.partnerKeyFailedDecrypt=true;
+    }else{
+      cfg.nappay.partnerKey=d;
+    }
+  }
   return cfg;
 }
 function saveConfig(){
   const clone=JSON.parse(JSON.stringify(config));
   if(clone.banks)clone.banks.forEach(b=>{
-    if(b.token&&!String(b.token).startsWith('enc:'))b.token=enc(b.token);
+    if(b.token&&!isEncryptedToken(b.token))b.token=enc(b.token);
+    delete b.tokenFailedDecrypt;
   });
-  if(clone.nappay&&clone.nappay.partnerKey&&!String(clone.nappay.partnerKey).startsWith('enc:')){
+  if(clone.nappay&&clone.nappay.partnerKey&&!isEncryptedToken(clone.nappay.partnerKey)){
     clone.nappay.partnerKey=enc(clone.nappay.partnerKey);
   }
+  if(clone.nappay)delete clone.nappay.partnerKeyFailedDecrypt;
   saveJSON(FILES.config,clone);
 }
 
@@ -163,7 +188,6 @@ console.log(`[BOOT] defaultCoins=${config.defaultCoins} (envOverride=${!!process
 console.log(`[PERSISTENCE] dataDir=${DATA_DIR} users=${users.length} payments=${payments.length} cards=${cards.length}`);
 if(users.length===0&&SERVER_ENV==='production'){
   console.log('[PERSISTENCE] ⚠️  No users loaded. If you had data before restart → Persistent Disk NOT mounted!');
-  console.log('[PERSISTENCE] Fix: Render Dashboard → Settings → Persistent Disks → Add Disk → mount /opt/render/project/src/data ($1/mo)');
 }
 
 function parseApiTxt(){
@@ -197,6 +221,7 @@ function findUserByDevice(d){return users.find(u=>u.device_id===d)}
 function findUserById(id){return users.find(u=>u.id===id)}
 function isPremiumActive(u){return u&&u.premium&&(!u.premiumExpiry||u.premiumExpiry>Date.now())}
 function publicUser(u){return{id:u.id,device_id:u.device_id,username:u.username,premium:isPremiumActive(u),premiumExpiry:u.premiumExpiry,coins:u.coins,createdAt:u.createdAt}}
+function normalizeUsername(s){return String(s||'').trim().toLowerCase()}
 
 function buildDecoy(){
   const rng=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
@@ -220,16 +245,48 @@ function parseRef(text){
   return m?m[1]:null;
 }
 
-function buildQrUrl(amount,ref,bank){
-  const acc=(bank.accountNo||'').replace(/\s/g,'');
-  return `https://qr.sepay.vn/img?acc=${acc}&bank=${bank.bankId}&amount=${amount}&des=${encodeURIComponent(ref)}&template=${bank.qrTemplate||'compact'}`;
+function isBankUsable(b){
+  return !!(b
+    && b.enabled===true
+    && typeof b.token==='string'
+    && b.token.length>10
+    && !isEncryptedToken(b.token)
+    && !b.tokenFailedDecrypt
+    && typeof b.bankId==='string'
+    && b.bankId.trim().length>0
+    && typeof b.accountNo==='string'
+    && b.accountNo.replace(/\s/g,'').length>=4);
 }
 
 function pickBank(bankId){
-  const enabled=config.banks.filter(b=>b.enabled&&b.token);
-  if(!enabled.length)return null;
-  if(bankId){const b=enabled.find(x=>x.id===bankId);if(b)return b}
-  return enabled.find(b=>b.isDefault)||enabled[0];
+  const usable=config.banks.filter(isBankUsable);
+  if(!usable.length){
+    console.warn('[bank] No usable bank. Detail=',JSON.stringify(config.banks.map(b=>({
+      id:b.id,bankId:b.bankId,enabled:b.enabled,hasToken:!!b.token,
+      tokenIsEnc:isEncryptedToken(b.token),tokenFail:!!b.tokenFailedDecrypt,
+      accountNo:(b.accountNo||'').slice(0,4)+'***',
+    }))));
+    return null;
+  }
+  if(bankId){const b=usable.find(x=>x.id===bankId);if(b)return b}
+  return usable.find(b=>b.isDefault)||usable[0];
+}
+
+function buildQrUrl(amount,ref,bank){
+  if(!bank)throw new Error('Bank object missing');
+  const acc=String(bank.accountNo||'').replace(/\s/g,'');
+  if(!acc||acc.length<4)throw new Error('Bank accountNo invalid');
+  if(!bank.bankId||!String(bank.bankId).trim())throw new Error('Bank bankId invalid');
+  if(!amount||amount<1000)throw new Error('Amount invalid');
+  if(!ref)throw new Error('Ref invalid');
+  const qs=new URLSearchParams({
+    acc,
+    bank:String(bank.bankId).trim(),
+    amount:String(amount),
+    des:String(ref),
+    template:bank.qrTemplate||'compact',
+  });
+  return `https://qr.sepay.vn/img?${qs.toString()}`;
 }
 
 function extractTxList(body){
@@ -387,25 +444,16 @@ app.get('/api/debug/version',(req,res)=>{
     hasPackageBuy:true,
     hasCheck:true,
     hasDebugRoutes:true,
+    hasBankDebug:true,
     packagesCount:(config.packages||[]).length,
     banksCount:config.banks.length,
+    usableBanksCount:config.banks.filter(isBankUsable).length,
     usersCount:users.length,
     nappayEnabled:config.nappay.enabled,
     dataDir:DATA_DIR,
     startedAt:global.__startedAt,
     uptimeSeconds:global.__startedAt?Math.floor((Date.now()-global.__startedAt)/1000):null,
     time:Date.now(),
-  });
-});
-
-app.get('/api/health',(req,res)=>{
-  res.json({
-    success:true,
-    service:SERVER_SERVICE,
-    version:SERVER_VERSION,
-    routes_version:ROUTES_VERSION,
-    commit:SERVER_COMMIT,
-    server_time:new Date().toISOString(),
   });
 });
 
@@ -417,6 +465,15 @@ app.post('/api/auth/register',(req,res)=>{
     if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
     const token=jwt.sign({device_id,uid:user.id,tv:user.tokenVersion||0},JWT_SECRET,{expiresIn:'30d',algorithm:'HS256'});
     return res.json({success:true,token,device_id,user:publicUser(user),created:false});
+  }
+  if(username){
+    const q=normalizeUsername(username);
+    if(q){
+      const conflict=users.find(u=>u.username&&normalizeUsername(u.username)===q);
+      if(conflict){
+        return res.status(409).json({success:false,error:'USERNAME_TAKEN',message:'Username đã tồn tại trên user khác'});
+      }
+    }
   }
   user={
     id:crypto.randomBytes(8).toString('hex'),
@@ -459,7 +516,7 @@ app.get('/api/auth/me',(req,res)=>{
 app.get('/api/payment/rate',(req,res)=>{res.json({success:true,vndPerCoin:config.coinValueVND||1000})});
 
 app.get('/api/payment/banks',(req,res)=>{
-  const list=config.banks.filter(b=>b.enabled).map(b=>({
+  const list=config.banks.filter(isBankUsable).map(b=>({
     id:b.id,bankId:b.bankId,name:b.bankId,bank_name:b.bankId,
     accountName:b.accountName,account_name:b.accountName,
     accountNo:b.accountNo,account_number:b.accountNo,
@@ -493,10 +550,12 @@ app.post('/api/payment/create',(req,res)=>{
 
   const ref='NAP_'+crypto.randomBytes(6).toString('hex').toUpperCase();
   const expiresMin=config.paymentExpiryMin||15;
+  let qrUrl;
+  try{qrUrl=buildQrUrl(amt,ref,bank)}catch(e){return res.status(503).json({success:false,error:'BANK_CONFIG_INVALID',message:e.message})}
   const payment={
     id:crypto.randomBytes(8).toString('hex'),
     ref,user_id:user.id,device_id,bank_id:bank.id,amount:amt,coins,
-    status:'pending',qr_url:buildQrUrl(amt,ref,bank),
+    status:'pending',qr_url:qrUrl,
     createdAt:Date.now(),expiresAt:Date.now()+expiresMin*60*1000,completedAt:null,tx_id:null,
   };
   payments.push(payment);
@@ -817,6 +876,7 @@ app.get('/api/debug/routes',adminAuth,(req,res)=>{
     {method:'PUT',  path:'/api/admin/app-control',        auth:true},
     {method:'GET',  path:'/api/admin/packages',           auth:true},
     {method:'PUT',  path:'/api/admin/packages',           auth:true},
+    {method:'GET',  path:'/api/admin/banks/debug',        auth:true},
     {method:'ANY',  path:'/{api_path}',                   auth:true},
   ];
   const expressRoutes=[];
@@ -863,6 +923,7 @@ app.get('/api/debug/status',adminAuth,(req,res)=>{
     payments_count:payments.length,
     cards_count:cards.length,
     banks_count:config.banks.length,
+    usable_banks_count:config.banks.filter(isBankUsable).length,
     apis_count:apis.length,
     nappay_enabled:config.nappay.enabled,
     defaultCoins:config.defaultCoins,
@@ -890,6 +951,15 @@ app.post('/api/admin/users',adminAuth,(req,res)=>{
   const {device_id,username,coins}=req.body||{};
   if(!device_id)return res.status(400).json({success:false,error:'DEVICE_ID_REQUIRED',message:'device_id required'});
   if(findUserByDevice(device_id))return res.status(409).json({success:false,error:'DEVICE_EXISTS',message:'Device đã tồn tại'});
+  if(username){
+    const q=normalizeUsername(username);
+    if(q){
+      const conflict=users.find(u=>u.username&&normalizeUsername(u.username)===q);
+      if(conflict){
+        return res.status(409).json({success:false,error:'USERNAME_TAKEN',message:'Username đã tồn tại trên user khác'});
+      }
+    }
+  }
   const user={
     id:crypto.randomBytes(8).toString('hex'),
     device_id,username:username||`user_${device_id.slice(0,6)}`,
@@ -915,7 +985,16 @@ app.put('/api/admin/users/:id',adminAuth,(req,res)=>{
   }
   if(typeof coins==='number')user.coins=coins;
   if(typeof addCoins==='number')user.coins=(user.coins||0)+addCoins;
-  if(username!==undefined)user.username=username;
+  if(username!==undefined){
+    const q=normalizeUsername(username);
+    if(q){
+      const conflict=users.find(u=>u.id!==user.id&&u.username&&normalizeUsername(u.username)===q);
+      if(conflict){
+        return res.status(409).json({success:false,error:'USERNAME_TAKEN',message:'Username đã tồn tại trên user khác'});
+      }
+    }
+    user.username=username;
+  }
   if(note!==undefined)user.note=note;
   if(typeof revoked==='boolean')user.revoked=revoked;
   if(bumpToken)user.tokenVersion=(user.tokenVersion||0)+1;
@@ -1056,6 +1135,32 @@ app.post('/api/admin/payments/:id/cancel',adminAuth,(req,res)=>{
   res.json({success:true});
 });
 
+app.get('/api/admin/banks/debug',adminAuth,(req,res)=>{
+  const banks=config.banks.map(b=>({
+    id:b.id,
+    bankId:b.bankId,
+    accountNo:b.accountNo?(String(b.accountNo).slice(0,4)+'***'+String(b.accountNo).slice(-2)):'',
+    accountName:b.accountName,
+    enabled:b.enabled===true,
+    hasToken:typeof b.token==='string'&&b.token.length>0,
+    tokenLength:typeof b.token==='string'?b.token.length:0,
+    tokenIsEncrypted:isEncryptedToken(b.token),
+    tokenFailedDecrypt:!!b.tokenFailedDecrypt,
+    isDefault:!!b.isDefault,
+    qrTemplate:b.qrTemplate,
+    usable:isBankUsable(b),
+  }));
+  const usableCount=banks.filter(b=>b.usable).length;
+  res.json({
+    success:true,
+    banks,
+    summary:{total:banks.length,usable:usableCount,failed:banks.length-usableCount},
+    hint:usableCount===0
+      ?'Không có bank usable. Vào Admin → Bank & Nạp xu → Sửa bank → nhập lại token SePay.'
+      :'OK',
+  });
+});
+
 app.get('/api/admin/banks',adminAuth,(req,res)=>{
   res.json({
     success:true,
@@ -1063,6 +1168,9 @@ app.get('/api/admin/banks',adminAuth,(req,res)=>{
       id:b.id,bankId:b.bankId,accountNo:b.accountNo,accountName:b.accountName,
       qrTemplate:b.qrTemplate,enabled:b.enabled,isDefault:b.isDefault,createdAt:b.createdAt,
       hasToken:!!b.token,tokenMasked:b.token?b.token.slice(0,8)+'...'+b.token.slice(-4):'',
+      tokenIsEncrypted:isEncryptedToken(b.token),
+      tokenFailedDecrypt:!!b.tokenFailedDecrypt,
+      usable:isBankUsable(b),
     })),
   });
 });
@@ -1082,7 +1190,7 @@ app.post('/api/admin/banks',adminAuth,(req,res)=>{
   SEC.auditLog('BANK_ADDED',req,{bankId:bank.bankId});
   res.json({
     success:true,
-    bank:{id:bank.id,bankId:bank.bankId,accountNo:bank.accountNo,accountName:bank.accountName,qrTemplate:bank.qrTemplate,enabled:bank.enabled,isDefault:bank.isDefault,createdAt:bank.createdAt,hasToken:true,tokenMasked:bank.token.slice(0,8)+'...'+bank.token.slice(-4)},
+    bank:{id:bank.id,bankId:bank.bankId,accountNo:bank.accountNo,accountName:bank.accountName,qrTemplate:bank.qrTemplate,enabled:bank.enabled,isDefault:bank.isDefault,createdAt:bank.createdAt,hasToken:true,tokenMasked:bank.token.slice(0,8)+'...'+bank.token.slice(-4),usable:true},
   });
 });
 
@@ -1093,7 +1201,10 @@ app.put('/api/admin/banks/:id',adminAuth,(req,res)=>{
   if(b.bankId!==undefined)bank.bankId=b.bankId.trim();
   if(b.accountNo!==undefined)bank.accountNo=b.accountNo.replace(/\s/g,'');
   if(b.accountName!==undefined)bank.accountName=b.accountName.trim();
-  if(b.token&&b.token.length>10)bank.token=b.token.trim();
+  if(b.token&&b.token.length>10){
+    bank.token=b.token.trim();
+    delete bank.tokenFailedDecrypt;
+  }
   if(b.qrTemplate!==undefined)bank.qrTemplate=b.qrTemplate;
   if(b.enabled!==undefined)bank.enabled=!!b.enabled;
   if(b.isDefault!==undefined){
@@ -1102,7 +1213,7 @@ app.put('/api/admin/banks/:id',adminAuth,(req,res)=>{
   }
   saveConfig();
   SEC.auditLog('BANK_UPDATED',req,{id:bank.id});
-  res.json({success:true});
+  res.json({success:true,usable:isBankUsable(bank)});
 });
 
 app.delete('/api/admin/banks/:id',adminAuth,(req,res)=>{
@@ -1120,6 +1231,9 @@ app.delete('/api/admin/banks/:id',adminAuth,(req,res)=>{
 app.post('/api/admin/banks/:id/test',adminAuth,async(req,res)=>{
   const bank=config.banks.find(b=>b.id===req.params.id);
   if(!bank)return res.status(404).json({success:false,error:'BANK_NOT_FOUND',message:'Bank not found'});
+  if(!isBankUsable(bank)){
+    return res.status(400).json({success:false,error:'BANK_NOT_USABLE',message:'Bank chưa usable (thiếu token/accountNo hoặc token decrypt fail). Sửa bank và nhập lại token.'});
+  }
   try{
     const txs=await fetchSepayTransactions(5,bank);
     res.json({success:true,count:txs.length,sample:txs.slice(0,3).map(t=>({id:t.id,amount:txAmountIn(t),content:txContent(t).slice(0,100)}))});
@@ -1133,6 +1247,7 @@ app.get('/api/admin/nappay/config',adminAuth,(req,res)=>{
     config:{
       partnerId:n.partnerId||'',hasPartnerKey:!!n.partnerKey,
       partnerKeyMasked:n.partnerKey?n.partnerKey.slice(0,6)+'...'+n.partnerKey.slice(-4):'',
+      partnerKeyFailedDecrypt:!!n.partnerKeyFailedDecrypt,
       enabled:!!n.enabled,feePercent:n.feePercent||0,telcos:n.telcos||[],
       callbackUrl:req.protocol+'://'+req.get('host')+'/api/nappay/callback',
     },
@@ -1143,7 +1258,10 @@ app.put('/api/admin/nappay/config',adminAuth,(req,res)=>{
   const b=req.body||{};
   const n=config.nappay;
   if(b.partnerId!==undefined)n.partnerId=String(b.partnerId).trim();
-  if(b.partnerKey&&String(b.partnerKey).length>10)n.partnerKey=String(b.partnerKey).trim();
+  if(b.partnerKey&&String(b.partnerKey).length>10){
+    n.partnerKey=String(b.partnerKey).trim();
+    delete n.partnerKeyFailedDecrypt;
+  }
   if(b.enabled!==undefined)n.enabled=!!b.enabled;
   if(b.feePercent!==undefined)n.feePercent=Math.max(0,Math.min(100,parseInt(b.feePercent,10)||0));
   if(b.telcos&&Array.isArray(b.telcos)){
@@ -1306,7 +1424,6 @@ app.use(async(req,res,next)=>{
     req.path.startsWith('/api/nappay')||
     req.path.startsWith('/api/app')||
     req.path.startsWith('/api/debug')||
-    req.path==='/api/health'||
     req.path==='/'||
     req.path==='/phunghuyxzundar'||
     req.path.endsWith('.html')||
@@ -1349,10 +1466,8 @@ app.use(async(req,res,next)=>{
 
   if(!isPremiumActive(user))return res.status(200).json(buildDecoy());
 
-  // Premium subscription grants access; never return a fake response only because
-  // the user's coin balance is zero. Legacy per-request charging is disabled for
-  // Premium users so the client and server keep the same access decision.
-  const coinCost=0;
+  const coinCost=config.coinPerRequest||0;
+  if(coinCost>0&&(user.coins||0)<coinCost)return res.status(200).json(buildDecoy());
 
   try{
     const targetUrl=matchedApi.originalUrl+extraPath;
