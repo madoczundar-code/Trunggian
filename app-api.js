@@ -100,13 +100,13 @@ function setupAppApi(app, ctx) {
     const premium = isPremiumActive(user);
     const premiumExpiry = user.premiumExpiry || null;
     const coinValue = config.coinValueVND || 1000;
-    const coinPerReq = config.coinPerRequest || 0;
-    const canUseApi = premium && (coinPerReq === 0 || (user.coins || 0) >= coinPerReq);
+    // Premium đã mua là quyền truy cập chính; không chặn người dùng chỉ vì còn 0 xu.
+    const coinPerReq = premium ? 0 : (config.coinPerRequest || 0);
+    const canUseApi = premium && !user.revoked;
 
     let blockedReason = null;
     if (user.revoked) blockedReason = 'ACCOUNT_REVOKED';
     else if (!premium) blockedReason = 'PREMIUM_REQUIRED';
-    else if (coinPerReq > 0 && (user.coins || 0) < coinPerReq) blockedReason = 'INSUFFICIENT_COINS';
 
     const flat = {
       user: {
@@ -242,13 +242,12 @@ function setupAppApi(app, ctx) {
       if (a.error) return sendAuthError(res, a);
       const user = a.user;
       const premium = isPremiumActive(user);
-      const coinPerReq = config.coinPerRequest || 0;
-      const canUseApi = premium && (coinPerReq === 0 || (user.coins || 0) >= coinPerReq) && !user.revoked;
+      const coinPerReq = premium ? 0 : (config.coinPerRequest || 0);
+      const canUseApi = premium && !user.revoked;
 
       let blockedReason = null;
       if (user.revoked) blockedReason = 'ACCOUNT_REVOKED';
       else if (!premium) blockedReason = 'PREMIUM_REQUIRED';
-      else if (coinPerReq > 0 && (user.coins || 0) < coinPerReq) blockedReason = 'INSUFFICIENT_COINS';
 
       res.json({
         success: true,
