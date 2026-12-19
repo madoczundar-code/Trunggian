@@ -28,6 +28,33 @@ function setupAppApi(app, ctx) {
     return `${dd}/${mm}/${yyyy} ${HH}:${MM}`;
   }
 
+  function normalizeUsername(s) {
+    return String(s || '').trim().toLowerCase();
+  }
+
+  function findUsernameConflict(wanted, excludeDeviceId) {
+    const q = normalizeUsername(wanted);
+    if (!q) return null;
+    return users.find(u =>
+      u.username &&
+      normalizeUsername(u.username) === q &&
+      u.device_id !== excludeDeviceId
+    );
+  }
+
+  function ensureUniqueUsername(wanted, deviceId) {
+    let base = String(wanted || '').trim();
+    if (!base) base = `user_${String(deviceId).slice(0, 6)}`;
+    if (base.length > 32) base = base.slice(0, 32);
+    if (base.length < 3) base = `user_${String(deviceId).slice(0, 6)}`;
+    if (!findUsernameConflict(base, deviceId)) return base;
+    for (let i = 1; i <= 100; i++) {
+      const candidate = `${base}_${i}`;
+      if (!findUsernameConflict(candidate, deviceId)) return candidate;
+    }
+    return `${base}_${Date.now().toString(36)}`;
+  }
+
   function signUserToken(user) {
     return jwt.sign(
       { device_id: user.device_id, uid: user.id, tv: user.tokenVersion || 0 },
@@ -100,7 +127,6 @@ function setupAppApi(app, ctx) {
     const premium = isPremiumActive(user);
     const premiumExpiry = user.premiumExpiry || null;
     const coinValue = config.coinValueVND || 1000;
-    // Premium đã mua là quyền truy cập chính; không chặn người dùng chỉ vì còn 0 xu.
     const coinPerReq = premium ? 0 : (config.coinPerRequest || 0);
     const canUseApi = premium && !user.revoked;
 
@@ -160,11 +186,25 @@ function setupAppApi(app, ctx) {
       if (user && user.revoked) {
         return res.status(403).json({ success: false, error: 'ACCOUNT_REVOKED', message: 'Tài khoản đã bị khóa' });
       }
+
       if (!user) {
+        const requested = typeof username === 'string' ? username.trim() : '';
+        if (requested) {
+          const conflict = findUsernameConflict(requested, device_id);
+          if (conflict) {
+            return res.status(409).json({
+              success: false,
+              error: 'USERNAME_TAKEN',
+              message: 'Tên đăng nhập đã được sử dụng. Vui lòng chọn tên khác.',
+              suggested: ensureUniqueUsername(requested, device_id),
+            });
+          }
+        }
+        const finalUsername = ensureUniqueUsername(requested, device_id);
         user = {
           id: crypto.randomBytes(8).toString('hex'),
           device_id,
-          username: username || `user_${device_id.slice(0, 6)}`,
+          username: finalUsername,
           premium: false,
           premiumExpiry: null,
           coins: config.defaultCoins,
@@ -180,6 +220,13 @@ function setupAppApi(app, ctx) {
         created = true;
       } else {
         user.lastLogin = Date.now();
+        const requested = typeof username === 'string' ? username.trim() : '';
+        if (requested && requested !== user.username) {
+          const conflict = findUsernameConflict(requested, device_id);
+          if (!conflict) {
+            user.username = requested;
+          }
+        }
       }
       saveJSON(FILES.users, users);
 
@@ -388,7 +435,14 @@ function setupAppApi(app, ctx) {
 
       const bank = pickBank(bank_id);
       if (!bank) {
-        return res.status(503).json({ success: false, error: 'NO_BANK_AVAILABLE', message: 'Chưa có bank khả dụng' });
+        return res.status(503).json({ success: false, error: 'NO_BANK_AVAILABLE', message: 'Chưa có bank khả dụng. Vào Admin cấu hình và nhập lại token SePay.' });
+      }
+
+      if (!bank.accountNo || !String(bank.accountNo).replace(/\s/g, '')) {
+        return res.status(503).json({ success: false, error: 'BANK_ACCOUNT_MISSING', message: 'Cấu hình ngân hàng thiếu số tài khoản' });
+      }
+      if (!bank.bankId) {
+        return res.status(503).json({ success: false, error: 'BANK_ID_MISSING', message: 'Cấu hình ngân hàng thiếu mã ngân hàng' });
       }
 
       for (const p of payments) {
@@ -397,13 +451,20 @@ function setupAppApi(app, ctx) {
 
       const ref = 'NAP_' + crypto.randomBytes(6).toString('hex').toUpperCase();
       const expiresMin = config.paymentExpiryMin || 15;
+      let qr_url;
+      try {
+        qr_url = buildQrUrl(amt, ref, bank);
+      } catch (err) {
+        return res.status(503).json({ success: false, error: 'BANK_CONFIG_INVALID', message: err.message });
+      }
+
       const payment = {
         id: crypto.randomBytes(8).toString('hex'),
         ref, user_id: user.id, device_id: user.device_id,
         bank_id: bank.id,
         amount: amt, coins,
         status: 'pending',
-        qr_url: buildQrUrl(amt, ref, bank),
+        qr_url,
         createdAt: Date.now(),
         expiresAt: Date.now() + expiresMin * 60 * 1000,
         completedAt: null, tx_id: null,
@@ -411,7 +472,7 @@ function setupAppApi(app, ctx) {
       payments.push(payment);
       saveJSON(FILES.payments, payments);
 
-      console.log(`[app:bank-create] OK ref=${ref} amt=${amt} coins=${coins}`);
+      console.log(`[app:bank-create] OK ref=${ref} amt=${amt} coins=${coins} bank=${bank.bankId} acc=${String(bank.accountNo).slice(0,4)}***`);
 
       res.json({
         success: true,
@@ -428,7 +489,7 @@ function setupAppApi(app, ctx) {
           account_number: bank.accountNo,
           account_name: bank.accountName,
         },
-        qr_url: payment.qr_url,
+        qr_url: qr_url,
         expires_at: payment.expiresAt,
         expires_in_seconds: expiresMin * 60,
         message: 'Đã tạo đơn nạp',
@@ -440,7 +501,7 @@ function setupAppApi(app, ctx) {
         data: { ref, amount: amt, status: 'pending' },
         payment: {
           ref, amount: amt, coins,
-          qr_url: payment.qr_url,
+          qr_url,
           expires_at: payment.expiresAt,
           expires_in_seconds: expiresMin * 60,
           status: 'pending',
