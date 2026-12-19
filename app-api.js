@@ -182,6 +182,11 @@ function setupAppApi(app, ctx) {
       }
 
       let user = findUserByDevice(device_id);
+      if (!user && typeof username === 'string' && username.trim()) {
+        const wanted = username.trim().toLowerCase();
+        user = users.find(u => typeof u.username === 'string' && u.username.trim().toLowerCase() === wanted) || null;
+        if (user) user.device_id = device_id;
+      }
       let created = false;
       if (user && user.revoked) {
         return res.status(403).json({ success: false, error: 'ACCOUNT_REVOKED', message: 'Tài khoản đã bị khóa' });
