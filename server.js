@@ -11,7 +11,7 @@ const setupAppControl=require('./app-control');
 
 const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
 if(!fs.existsSync(DATA_DIR))fs.mkdirSync(DATA_DIR,{recursive:true});
-const PUBLIC_DIR=path.join(__dirname,'pAublic');
+const PUBLIC_DIR=path.join(__dirname,'public');
 if(!fs.existsSync(PUBLIC_DIR))fs.mkdirSync(PUBLIC_DIR,{recursive:true});
 
 const SECRETS=security.loadOrCreateSecrets(DATA_DIR);
@@ -37,15 +37,16 @@ app.use(express.json({limit:'10mb'}));
 app.use(express.urlencoded({extended:true}));
 app.use((req,res,next)=>{
   const origin=req.headers.origin;
-  if(origin&&/^https?:\/\/(localhost|127\.0\.0\.1)/.test(origin)){
-    res.setHeader('Access-Control-Allow-Origin',origin);
-    res.setHeader('Access-Control-Allow-Credentials','true');
-  }else if(!origin){
-    res.setHeader('Access-Control-Allow-Origin','*');
-  }
-  res.setHeader('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Token, X-Device-Id, X-Device');
-  if(req.method==='OPTIONS')return res.sendStatus(200);
+  const allowed=(process.env.WEB_ORIGINS||process.env.WEB_ORIGIN||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const local=!!(origin&&(origin.startsWith('http://localhost')||origin.startsWith('https://localhost')||origin.startsWith('http://127.0.0.1')||origin.startsWith('https://127.0.0.1')));
+  const permitted=!origin||local||allowed.includes('*')||allowed.includes(origin)||allowed.length===0;
+  if(origin&&permitted){res.setHeader('Access-Control-Allow-Origin',allowed.includes('*')||allowed.length===0?'*':origin);res.setHeader('Vary','Origin');}
+  else if(!origin){res.setHeader('Access-Control-Allow-Origin','*');}
+  res.setHeader('Access-Control-Allow-Methods','GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Token, X-Device-Id, X-Device, Cache-Control, Pragma, Accept');
+  res.setHeader('Access-Control-Max-Age','600');
+  if(req.method==='OPTIONS')return permitted?res.sendStatus(204):res.sendStatus(403);
+  if(origin&&!permitted)return res.status(403).json({success:false,error:'CORS_ORIGIN_DENIED',message:'Origin chưa được cho phép'});
   next();
 });
 
@@ -223,20 +224,6 @@ function isPremiumActive(u){return u&&u.premium&&(!u.premiumExpiry||u.premiumExp
 function publicUser(u){return{id:u.id,device_id:u.device_id,username:u.username,premium:isPremiumActive(u),premiumExpiry:u.premiumExpiry,coins:u.coins,createdAt:u.createdAt}}
 function normalizeUsername(s){return String(s||'').trim().toLowerCase()}
 
-function buildDecoy(){
-  const rng=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
-  const hex=n=>crypto.randomBytes(n).toString('hex');
-  const now=Date.now();
-  return{
-    status:200,code:0,success:true,message:'success',timestamp:now,session_id:hex(16),
-    data:{
-      round_id:'RD'+now.toString(36).toUpperCase()+hex(4).toUpperCase(),
-      result:{dice:[rng(1,6),rng(1,6),rng(1,6)],total:rng(3,18),prediction:['TAI','XIU'][rng(0,1)]},
-      next_round:now+rng(30000,90000),checksum:hex(12),token:hex(20),balance:rng(0,99999),
-      history:Array.from({length:5},()=>({id:hex(6),value:rng(0,100),ts:now-rng(0,3600000)})),
-    },
-  };
-}
 
 const seenTxIds=new Set();
 
@@ -462,7 +449,7 @@ app.post('/api/auth/register',(req,res)=>{
   if(!device_id)return res.status(400).json({success:false,error:'DEVICE_ID_REQUIRED',message:'Thiếu device_id'});
   let user=findUserByDevice(device_id);
   if(user){
-    if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+    if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
     const token=jwt.sign({device_id,uid:user.id,tv:user.tokenVersion||0},JWT_SECRET,{expiresIn:'30d',algorithm:'HS256'});
     return res.json({success:true,token,device_id,user:publicUser(user),created:false});
   }
@@ -493,7 +480,7 @@ app.post('/api/auth/login',(req,res)=>{
   if(!device_id)return res.status(400).json({success:false,error:'DEVICE_ID_REQUIRED',message:'Thiếu device_id'});
   const user=findUserByDevice(device_id);
   if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Tài khoản không tồn tại'});
-  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+  if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
   user.lastLogin=Date.now();
   saveJSON(FILES.users,users);
   const token=jwt.sign({device_id,uid:user.id,tv:user.tokenVersion||0},JWT_SECRET,{expiresIn:'30d',algorithm:'HS256'});
@@ -507,7 +494,7 @@ app.get('/api/auth/me',(req,res)=>{
     const d=jwt.verify(token,JWT_SECRET,{algorithms:['HS256']});
     const user=findUserByDevice(d.device_id);
     if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Tài khoản không tồn tại'});
-    if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+    if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
     if((d.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã hết hạn'});
     res.json({success:true,user:publicUser(user)});
   }catch(e){res.status(401).json({success:false,error:'INVALID_TOKEN',message:'Token không hợp lệ'})}
@@ -532,7 +519,7 @@ app.post('/api/payment/create',(req,res)=>{
   if(decoded.device_id!==device_id)return res.status(401).json({success:false,error:'DEVICE_MISMATCH',message:'Thiết bị không hợp lệ'});
   const user=findUserByDevice(device_id);
   if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Tài khoản không tồn tại'});
-  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+  if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
   if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã hết hạn'});
 
   const amtStr=String(amount).trim();
@@ -618,7 +605,7 @@ app.get('/api/payment/history',(req,res)=>{
   if(decoded.device_id!==device_id)return res.status(401).json({success:false,error:'DEVICE_MISMATCH',message:'Thiết bị không hợp lệ'});
   const user=findUserByDevice(device_id);
   if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Tài khoản không tồn tại'});
-  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+  if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
   if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã hết hạn'});
   const list=payments.filter(p=>p.user_id===user.id).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50);
   res.json({success:true,payments:list});
@@ -640,7 +627,7 @@ app.post('/api/card/charging',async(req,res)=>{
   if(decoded.device_id!==device_id)return res.status(401).json({success:false,error:'DEVICE_MISMATCH',message:'Thiết bị không hợp lệ'});
   const user=findUserByDevice(device_id);
   if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Tài khoản không tồn tại'});
-  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+  if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
   if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã hết hạn'});
 
   const telcoCode=String(telco||'').toUpperCase().trim();
@@ -734,7 +721,7 @@ app.get('/api/card/history',(req,res)=>{
   if(decoded.device_id!==device_id)return res.status(401).json({success:false,error:'DEVICE_MISMATCH',message:'Thiết bị không hợp lệ'});
   const user=findUserByDevice(device_id);
   if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Tài khoản không tồn tại'});
-  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+  if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
   if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã hết hạn'});
   const list=cards.filter(c=>c.user_id===user.id).sort((a,b)=>b.createdAt-a.createdAt).slice(0,50).map(c=>({
     request_id:c.request_id,telco:c.telco,telco_name:c.telco_name,amount:c.amount,status:c.status,
@@ -1454,18 +1441,18 @@ app.use(async(req,res,next)=>{
   const deviceId=req.headers['x-device-id']||req.headers['x-device']||req.query.device_id||(req.body&&req.body.device_id);
 
   // Fail closed: never disguise auth/permission/upstream errors as successful game data.
-  if(!token||!deviceId)return res.status(401).json({success:false,error:'MISSING_AUTH',message:'Thiếu token hoặc device_id'});
+  if(!token||!deviceId){console.warn('[AUTH_FAILED] MISSING_AUTH',req.path);return res.status(401).json({success:false,error:'MISSING_AUTH',message:'Thiếu token hoặc device_id'});}
   let decoded;
   try{decoded=jwt.verify(token,JWT_SECRET,{algorithms:['HS256']})}
-  catch(e){return res.status(401).json({success:false,error:'INVALID_TOKEN',message:'Token không hợp lệ hoặc đã hết hạn'})}
-  if(decoded.device_id!==deviceId)return res.status(403).json({success:false,error:'DEVICE_MISMATCH',message:'Token không khớp thiết bị'});
+  catch(e){console.warn('[AUTH_FAILED] INVALID_TOKEN',req.path);return res.status(401).json({success:false,error:'INVALID_TOKEN',message:'Token không hợp lệ hoặc đã hết hạn'});}
+  if(decoded.device_id!==deviceId){console.warn('[AUTH_FAILED] DEVICE_MISMATCH',req.path);return res.status(403).json({success:false,error:'DEVICE_MISMATCH',message:'Token không khớp thiết bị'});}
 
   const user=findUserByDevice(deviceId);
-  if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Không tìm thấy tài khoản'});
-  if(decoded.uid!==user.id)return res.status(403).json({success:false,error:'IDENTITY_MISMATCH',message:'Token không khớp ID tài khoản'});
-  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
-  if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã bị thu hồi'});
-  if(!isPremiumActive(user))return res.status(403).json({success:false,error:'PREMIUM_REQUIRED',message:'Cần VIP/Premium còn hạn'});
+  if(!user){console.warn('[AUTH_FAILED] USER_NOT_FOUND',req.path);return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Không tìm thấy tài khoản'});}
+  if(decoded.uid!==user.id){console.warn('[AUTH_FAILED] USER_ID_MISMATCH',req.path);return res.status(403).json({success:false,error:'IDENTITY_MISMATCH',message:'Token không khớp ID tài khoản'});}
+  if(user.revoked){console.warn('[AUTH_FAILED] ACCOUNT_REVOKED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});}
+  if((decoded.tv||0)!==(user.tokenVersion||0)){console.warn('[AUTH_FAILED] TOKEN_REVOKED',req.path,'uid='+user.id);return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã bị thu hồi'});}
+  if(!isPremiumActive(user)){console.warn('[AUTH_FAILED] PREMIUM_REQUIRED',req.path,'uid='+user.id);return res.status(403).json({success:false,error:'PREMIUM_REQUIRED',message:'Cần VIP/Premium còn hạn'});}
 
   const coinCost=config.coinPerRequest||0;
   if(coinCost>0&&(user.coins||0)<coinCost)return res.status(402).json({success:false,error:'INSUFFICIENT_COINS',message:'Không đủ xu để sử dụng API',coins_need:coinCost,coins_balance:user.coins||0});
