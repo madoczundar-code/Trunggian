@@ -11,7 +11,7 @@ const setupAppControl=require('./app-control');
 
 const DATA_DIR=process.env.DATA_DIR||path.join(__dirname,'data');
 if(!fs.existsSync(DATA_DIR))fs.mkdirSync(DATA_DIR,{recursive:true});
-const PUBLIC_DIR=path.join(__dirname,'public');
+const PUBLIC_DIR=path.join(__dirname,'pAublic');
 if(!fs.existsSync(PUBLIC_DIR))fs.mkdirSync(PUBLIC_DIR,{recursive:true});
 
 const SECRETS=security.loadOrCreateSecrets(DATA_DIR);
@@ -1450,24 +1450,25 @@ app.use(async(req,res,next)=>{
   }
   if(!matchedApi)return next();
 
-  const token=(req.headers.authorization||'').replace(/^Bearer\s+/i,'')||req.query.token||req.headers['x-token']||(req.body&&req.body.token);
+  const token=(req.headers.authorization||'').replace(/^Bearer\\s+/i,'')||req.query.token||req.headers['x-token']||(req.body&&req.body.token);
   const deviceId=req.headers['x-device-id']||req.headers['x-device']||req.query.device_id||(req.body&&req.body.device_id);
 
-  if(!token||!deviceId)return res.status(200).json(buildDecoy());
-
+  // Fail closed: never disguise auth/permission/upstream errors as successful game data.
+  if(!token||!deviceId)return res.status(401).json({success:false,error:'MISSING_AUTH',message:'Thiếu token hoặc device_id'});
   let decoded;
-  try{decoded=jwt.verify(token,JWT_SECRET,{algorithms:['HS256']})}catch(e){return res.status(200).json(buildDecoy())}
-  if(decoded.device_id!==deviceId)return res.status(200).json(buildDecoy());
+  try{decoded=jwt.verify(token,JWT_SECRET,{algorithms:['HS256']})}
+  catch(e){return res.status(401).json({success:false,error:'INVALID_TOKEN',message:'Token không hợp lệ hoặc đã hết hạn'})}
+  if(decoded.device_id!==deviceId)return res.status(403).json({success:false,error:'DEVICE_MISMATCH',message:'Token không khớp thiết bị'});
 
   const user=findUserByDevice(deviceId);
-  if(!user)return res.status(200).json(buildDecoy());
-  if(user.revoked)return res.status(200).json(buildDecoy());
-  if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(200).json(buildDecoy());
-
-  if(!isPremiumActive(user))return res.status(200).json(buildDecoy());
+  if(!user)return res.status(404).json({success:false,error:'USER_NOT_FOUND',message:'Không tìm thấy tài khoản'});
+  if(decoded.uid!==user.id)return res.status(403).json({success:false,error:'IDENTITY_MISMATCH',message:'Token không khớp ID tài khoản'});
+  if(user.revoked)return res.status(403).json({success:false,error:'ACCOUNT_REVOKED',message:'Tài khoản đã bị khóa'});
+  if((decoded.tv||0)!==(user.tokenVersion||0))return res.status(401).json({success:false,error:'TOKEN_REVOKED',message:'Phiên đăng nhập đã bị thu hồi'});
+  if(!isPremiumActive(user))return res.status(403).json({success:false,error:'PREMIUM_REQUIRED',message:'Cần VIP/Premium còn hạn'});
 
   const coinCost=config.coinPerRequest||0;
-  if(coinCost>0&&(user.coins||0)<coinCost)return res.status(200).json(buildDecoy());
+  if(coinCost>0&&(user.coins||0)<coinCost)return res.status(402).json({success:false,error:'INSUFFICIENT_COINS',message:'Không đủ xu để sử dụng API',coins_need:coinCost,coins_balance:user.coins||0});
 
   try{
     const targetUrl=matchedApi.originalUrl+extraPath;
@@ -1501,7 +1502,8 @@ app.use(async(req,res,next)=>{
     if(ct)res.setHeader('Content-Type',ct);
     res.status(response.status).send(Buffer.from(response.data));
   }catch(e){
-    return res.status(200).json(buildDecoy());
+    console.error('[proxy] upstream error:',e.message||e);
+    return res.status(502).json({success:false,error:'UPSTREAM_UNAVAILABLE',message:'API gốc tạm thời không phản hồi'});
   }
 });
 
